@@ -1,5 +1,5 @@
 // resources/js/pages/Services/StayExtensionModals.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
 import { scanReceipt } from "../../utils/receiptOcr";
@@ -155,6 +155,27 @@ export default function StayExtensionModals() {
         document.addEventListener("click", handler);
         return () => document.removeEventListener("click", handler);
     }, [requestsData, currentLeaseEnd]);
+
+    // Deep link from the dashboard ("Request extension" on your own room):
+    // ?request=1 opens the request form, but only when the page's own
+    // "new request" button is enabled (approved stay with a check-out date).
+    const deepLinkPending = useRef(null);
+    if (deepLinkPending.current === null) {
+        const params = new URLSearchParams(window.location.search);
+        deepLinkPending.current = params.has("request");
+        if (deepLinkPending.current) {
+            params.delete("request");
+            const qs = params.toString();
+            window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash);
+        }
+    }
+    useEffect(() => {
+        // Wait until the lease end is read, so the form opens prefilled
+        if (!deepLinkPending.current || !currentLeaseEnd) return;
+        deepLinkPending.current = false;
+        const btn = document.getElementById("open-new-stay-extension");
+        if (btn && !btn.disabled) btn.click();
+    }, [currentLeaseEnd]);
 
     const updateField = (key, value) =>
         setForm((f) => ({ ...f, [key]: value }));

@@ -200,6 +200,8 @@ class TenantDashboardService
                 'allowed' => $canChangeRoom && ! $servicesLocked,
                 'locked'  => $servicesLocked,
                 'url'     => '/tenants/services/room-change',
+                // Same rules apply to extending the stay in the current room
+                'extensionUrl' => '/tenants/services/stay-extension',
             ],
             'factors' => $scoring['factors'],
         ];

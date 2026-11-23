@@ -25,7 +25,7 @@ class ChatbotSeeder extends Seeder
             'bot_name'         => 'JLM Cozy Cabin Assistant',
             'bot_subtitle'     => 'How can we help you?',
             'welcome_message'  => "Hello! Welcome to JLM Cozy Cabin!\nI'm here to assist you with your inquiries. Please select a category below.",
-            'greeting_reply'   => 'Hello there! 👋 Ask me anything about our rooms, reservations, payments, or house rules — or pick a category below.',
+            'greeting_reply'   => 'Hello there! Ask me anything about our rooms, reservations, payments, or house rules — or pick a category below.',
             'fallback_message' => "Sorry, I couldn't find an answer to your question. Please contact the administrator for further assistance.",
             'back_message'     => 'Would you like to explore another category?',
             'closing_message'  => 'Thank you for using the JLM Cozy Cabin Assistant! Have a great day!',

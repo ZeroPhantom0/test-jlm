@@ -112,13 +112,26 @@ export function TourBadge({ tourId, className = "" }) {
     );
 }
 
-/** The single orange primary action for a room: reserve, or request a room change. */
+/** The single orange primary action for a room: reserve, request a room change, or extend the stay in your own room. */
 export function PrimaryAction({ room, mode, roomChange, size = "md", onActivate, fullWidth = false, label }) {
     const sz = size === "lg" ? btn.lg : btn.md;
     const full = fullWidth ? "w-full" : "";
 
     if (room.is_current_room) {
-        return <button type="button" disabled className={cx(btn.disabled, sz, full)}><i className="fa-solid fa-house-user" aria-hidden="true" /> Your current room</button>;
+        // Your own room → extend the stay (?request=1 opens the form on the Stay Extension page)
+        if (!roomChange?.allowed) {
+            return (
+                <button type="button" disabled className={cx(btn.disabled, sz, full)}
+                    title={roomChange?.locked ? "Settle your balance to request a stay extension" : "Extensions open once your stay is approved"}>
+                    <i className="fa-solid fa-lock" aria-hidden="true" /> Request extension
+                </button>
+            );
+        }
+        return (
+            <a href={`${roomChange.extensionUrl || "/tenants/services/stay-extension"}?request=1`} className={cx(btn.primary, sz, full)} onClick={onActivate}>
+                Request extension <Arrow />
+            </a>
+        );
     }
     if (mode === "change") {
         if (!roomChange?.allowed) {

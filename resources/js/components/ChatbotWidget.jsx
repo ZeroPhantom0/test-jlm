@@ -360,7 +360,6 @@ export default function ChatbotWidget() {
             {/* ================= LAUNCHER ================= */}
             {showHint && !open && (
                 <button type="button" className="cb-hint" onClick={toggle}>
-                    <span className="cb-hint-wave">👋</span>
                     Hi! Have questions about booking? <strong>Chat with us</strong>
                     <span
                         role="button"

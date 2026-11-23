@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LIMITS } from "../../../utils/inputLimits";
 import { activeFilterCount } from "../hooks/useRoomCatalog";
+import Dropdown from "./Dropdown";
 import { AVAILABILITY_OPTIONS } from "./HeroSearch";
 import { useDialog } from "./RoomDetailDrawer";
 import { btn, cx, peso } from "./ui";
@@ -83,35 +84,20 @@ export function TypeChips({ facets, filters, onChange }) {
     );
 }
 
-function SelectField({ label, value, onChange, children }) {
-    return (
-        <label className="flex flex-col gap-1 text-[11.5px] font-semibold text-slate-600">
-            <span>{label}</span>
-            <select value={value} onChange={onChange}
-                className="h-11 md:h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-800 hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]">
-                {children}
-            </select>
-        </label>
-    );
-}
-
 export function FilterControls({ facets, filters, onChange, showTypes = true }) {
     return (
         <>
             {showTypes && <TypeChips facets={facets} filters={filters} onChange={onChange} />}
             <PriceRange facets={facets} filters={filters} onChange={onChange} />
             {facets.floors?.length > 1 && (
-                <SelectField label="Floor" value={filters.floor ?? ""} onChange={(e) => onChange({ floor: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">Any floor</option>
-                    {facets.floors.map((fl) => <option key={fl} value={fl}>Floor {fl}</option>)}
-                </SelectField>
+                <Dropdown label="Floor" className="w-full md:w-[150px]" value={filters.floor ?? ""}
+                    onChange={(v) => onChange({ floor: v === "" ? null : Number(v) })}
+                    options={[{ value: "", label: "Any floor" }, ...facets.floors.map((fl) => ({ value: fl, label: `Floor ${fl}` }))]} />
             )}
-            <SelectField label="Availability" value={filters.availability ?? ""} onChange={(e) => onChange({ availability: e.target.value || null })}>
-                {AVAILABILITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </SelectField>
-            <SelectField label="Sort by" value={filters.sort} onChange={(e) => onChange({ sort: e.target.value })}>
-                {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </SelectField>
+            <Dropdown label="Availability" className="w-full md:w-[170px]" value={filters.availability ?? ""}
+                onChange={(v) => onChange({ availability: v || null })} options={AVAILABILITY_OPTIONS} />
+            <Dropdown label="Sort by" className="w-full md:w-[190px]" value={filters.sort}
+                onChange={(v) => onChange({ sort: v })} options={SORTS} />
         </>
     );
 }

@@ -3,7 +3,7 @@
 // applies its choices to the room browser below (Explore).
 import React, { useEffect, useState } from "react";
 import { LIMITS } from "../../../utils/inputLimits";
-import { cx } from "./ui";
+import Dropdown from "./Dropdown";
 
 export const PRICE_OPTIONS = [
     { value: "recommended", label: "Any Price" },
@@ -31,20 +31,6 @@ const fromFilters = (f) => ({
     type: f.type?.length === 1 ? f.type[0] : "",
     availability: f.availability || "",
 });
-
-/** Label on top, value underneath, chevron on the right. Flexible width so the bar never overflows. */
-function HeroSelect({ id, label, value, onChange, options, className = "" }) {
-    return (
-        <label htmlFor={id} className={cx("relative flex flex-col justify-center px-4 py-1.5 min-w-0", className)}>
-            <span className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
-            <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
-                className="w-full appearance-none bg-transparent pr-6 text-[14px] font-bold text-slate-900 cursor-pointer truncate focus:outline-none">
-                {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <i className="fa-solid fa-caret-down absolute right-4 bottom-2.5 text-slate-500 text-[12px] pointer-events-none" aria-hidden="true" />
-        </label>
-    );
-}
 
 export default function HeroSearch({ firstName, filters, onExplore }) {
     const [form, setForm] = useState(() => fromFilters(filters));
@@ -91,17 +77,16 @@ export default function HeroSearch({ firstName, filters, onExplore }) {
                             className="w-full h-12 pl-11 pr-3 rounded-xl bg-transparent text-[14px] placeholder-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]" />
                     </label>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex-[3] min-w-0">
-                        <HeroSelect id="hero-price" label="Price" value={form.sort} onChange={set("sort")} options={PRICE_OPTIONS}
-                            className="lg:border-l border-slate-200 my-1" />
-                        <HeroSelect id="hero-type" label="Room Type" value={form.type} onChange={set("type")} options={TYPE_OPTIONS}
-                            className="sm:border-l border-slate-200 my-1" />
-                        <HeroSelect id="hero-availability" label="Availability" value={form.availability} onChange={set("availability")} options={AVAILABILITY_OPTIONS}
-                            className="sm:border-l border-slate-200 my-1" />
+                    {/* Phone: stacked rows · Tablet: 3 across · Desktop: inline with the search box */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex-[3] min-w-0 border-t lg:border-t-0 lg:border-l border-slate-200
+                        divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                        <div className="py-1 sm:px-1"><Dropdown id="hero-price" variant="hero" label="Price" value={form.sort} onChange={set("sort")} options={PRICE_OPTIONS} /></div>
+                        <div className="py-1 sm:px-1"><Dropdown id="hero-type" variant="hero" label="Room Type" value={form.type} onChange={set("type")} options={TYPE_OPTIONS} /></div>
+                        <div className="py-1 sm:px-1"><Dropdown id="hero-availability" variant="hero" label="Availability" value={form.availability} onChange={set("availability")} options={AVAILABILITY_OPTIONS} /></div>
                     </div>
 
                     <button type="submit"
-                        className="rb-btn shrink-0 h-12 px-6 rounded-xl bg-[#F7860F] hover:bg-[#E57700] active:bg-[#CC6A00] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#E8710A] lg:self-center">
+                        className="rb-btn shrink-0 h-12 px-6 rounded-xl bg-[#F7860F] hover:bg-[#E57700] active:bg-[#CC6A00] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#E8710A] mt-1 lg:mt-0 lg:ml-1 lg:self-center">
                         Explore <i className="fa-solid fa-arrow-right text-[13px]" aria-hidden="true" />
                     </button>
                 </form>

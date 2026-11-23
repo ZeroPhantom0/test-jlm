@@ -188,10 +188,9 @@
                                 </button>
 
                                 @if ($room['is_current_room'])
-                                    <button disabled
-                                        class="bg-blue-100 text-blue-700 border border-blue-200 rounded-lg py-2 text-xs font-semibold cursor-not-allowed text-center inline-flex items-center justify-center gap-1.5">
-                                        <i class="fa-solid fa-house-user"></i> Current Room
-                                    </button>
+                                    <a href="{{ route('tenants.services.stay-extension') }}?request=1" class="bg-[#F7860F] hover:bg-[#E57700] text-white rounded-lg py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
+                                        <i class="fa-regular fa-calendar-plus"></i> Request extension
+                                    </a>
                                 @elseif ($room['has_reserved'])
                                     <button disabled
                                         class="bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg py-2 text-xs font-semibold cursor-not-allowed text-center inline-flex items-center justify-center gap-1.5">
@@ -226,34 +225,40 @@
     <div id="payment-modal-root"></div>
 
     {{-- ============ RESERVATION DETAILS MODAL (filled by the script below) ============ --}}
-    <div id="booking-details-modal" class="fixed inset-0 z-[1200] hidden" role="dialog" aria-modal="true" aria-labelledby="booking-details-title">
+    {{-- Moved to <body> by the script so the sticky header can't cover it.
+         Photo + title stay put, the details scroll, the footer is always visible.
+         Phones: bottom sheet · ≥640px: centered card. --}}
+    <div id="booking-details-modal" class="fixed inset-0 z-[1500] hidden" role="dialog" aria-modal="true" aria-labelledby="booking-details-title">
         <div class="absolute inset-0 bg-[#0F1A33]/55 backdrop-blur-sm" data-close-details></div>
-        <div class="relative mx-auto mt-[6vh] w-[calc(100%-2rem)] max-w-lg max-h-[88vh] overflow-y-auto bg-white rounded-2xl shadow-2xl">
-            <div class="relative h-44 bg-slate-200 hidden" data-field="img-wrap">
-                <img data-field="img" src="" alt="" class="w-full h-full object-cover">
-                <a data-field="tour" href="#" class="hidden absolute bottom-3 right-3 bg-black/60 hover:bg-black/75 text-white text-[11px] font-semibold px-3 py-1.5 rounded-full backdrop-blur">
-                    <i class="fa-solid fa-camera mr-1"></i> View 360° Tour
-                </a>
-            </div>
-            <div class="p-6">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h3 id="booking-details-title" data-field="title" class="text-[17px] font-bold text-slate-900"></h3>
-                        <p class="text-[12px] text-slate-500 mt-0.5">Reference: <span data-field="reference" class="font-semibold text-slate-700"></span></p>
+        <div class="relative h-full flex items-end sm:items-center justify-center sm:p-6 pointer-events-none">
+            <div class="pointer-events-auto w-full sm:max-w-[560px] max-h-[92dvh] sm:max-h-[min(760px,calc(100dvh-3rem))] flex flex-col bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+                <div class="relative shrink-0 h-40 sm:h-48 bg-slate-200 hidden" data-field="img-wrap">
+                    <img data-field="img" src="" alt="" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" aria-hidden="true"></div>
+                    <a data-field="tour" href="#" class="hidden absolute bottom-3 right-3 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#0F1A33]/85 hover:bg-[#0F1A33] text-white text-[12px] font-bold backdrop-blur">
+                        <i class="fa-solid fa-vr-cardboard" aria-hidden="true"></i> 360° tour
+                    </a>
+                </div>
+
+                <div class="shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 id="booking-details-title" data-field="title" class="text-[17px] sm:text-[18px] font-bold text-slate-900 leading-snug"></h3>
+                            <span data-field="status" class="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold"></span>
+                        </div>
+                        <p class="text-[12.5px] text-slate-500 mt-1">Reference <span data-field="reference" class="font-semibold text-slate-700"></span></p>
                     </div>
                     <button type="button" data-close-details data-details-x aria-label="Close"
-                        class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100">
-                        <i class="fa-solid fa-xmark text-lg"></i>
+                        class="w-9 h-9 -mr-1.5 shrink-0 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]">
+                        <i class="fa-solid fa-xmark text-[17px]" aria-hidden="true"></i>
                     </button>
                 </div>
 
-                <dl class="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-[12.5px]" data-field="rows"></dl>
+                <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5 space-y-5" data-field="body"></div>
 
-                <div data-field="note" class="hidden mt-4 bg-green-50 text-green-800 text-[12px] px-3 py-2 rounded-lg"></div>
-
-                <div class="mt-6 flex justify-end">
+                <div class="shrink-0 flex justify-end px-5 sm:px-6 py-4 border-t border-slate-100 pb-[max(1rem,env(safe-area-inset-bottom))]">
                     <button type="button" data-close-details
-                        class="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[#0A1F44] hover:bg-[#13305f] text-white text-[13px] font-semibold transition">
+                        class="w-full sm:w-auto inline-flex items-center justify-center h-11 sm:h-10 px-6 rounded-lg bg-[#0A1F44] hover:bg-[#13305f] text-white text-[13.5px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0A1F44]">
                         Close
                     </button>
                 </div>
@@ -404,9 +409,9 @@
                     let actionBtn = '';
                     if (room.is_current_room) {
                         actionBtn = `
-                    <button disabled class="bg-blue-100 text-blue-700 border border-blue-200 rounded-lg py-2 text-xs font-semibold cursor-not-allowed text-center inline-flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-house-user"></i> Current Room
-                    </button>`;
+                    <a href="/tenants/services/stay-extension?request=1" class="bg-[#F7860F] hover:bg-[#E57700] text-white rounded-lg py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-regular fa-calendar-plus"></i> Request extension
+                    </a>`;
                     } else if (room.has_reserved) {
                         actionBtn = `
                     <button disabled class="bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg py-2 text-xs font-semibold cursor-not-allowed text-center inline-flex items-center justify-center gap-1.5">
@@ -518,6 +523,7 @@
 
             // ── View Details ──
             const modal = document.getElementById("booking-details-modal");
+            document.body.appendChild(modal); // escape the content area's stacking context
             const field = (name) => modal.querySelector('[data-field="' + name + '"]');
             const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
             let lastFocus = null;
@@ -533,31 +539,50 @@
                 tour.classList.toggle("hidden", !d.tourUrl);
                 if (d.tourUrl) tour.href = d.tourUrl;
 
-                const payment = { full: "Full payment", half: "50% down payment" }[d.paymentOption] || d.paymentOption;
-                const rows = [
-                    ["Status", d.status],
-                    ["Room type", d.roomType],
-                    ["Room", d.roomNumber],
-                    ["Floor", d.floor],
-                    ["Bed", d.bed],
-                    ["Daily rate", d.dailyRent ? "₱" + d.dailyRent : null],
-                    ["Check-in", d.checkIn],
-                    ["Check-out", d.checkOut],
-                    ["Length of stay", d.nights ? d.nights + (d.nights === 1 ? " day" : " days") : null],
-                    ["Payment option", payment],
-                    ["Total charges", "₱" + d.total],
-                    ["Paid upfront", "₱" + d.paid],
-                    ["Remaining balance", "₱" + d.remaining],
-                    ["Submitted", d.submitted],
-                ].filter(([, v]) => v !== null && v !== undefined && v !== "");
-                field("rows").innerHTML = rows.map(([k, v]) =>
-                    '<div><dt class="text-slate-500">' + esc(k) + '</dt>' +
-                    '<dd class="font-semibold text-slate-900">' + esc(v) + '</dd></div>'
-                ).join("");
+                const statusEl = field("status");
+                statusEl.textContent = d.status || "";
+                statusEl.className = "inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold " +
+                    ({ Approved: "bg-emerald-50 text-emerald-700", Pending: "bg-amber-50 text-amber-700" }[d.status] || "bg-slate-100 text-slate-600");
+                statusEl.classList.toggle("hidden", !d.status);
 
-                const note = field("note");
-                note.classList.toggle("hidden", !d.note);
-                note.textContent = d.note || "";
+                const has = (v) => v !== null && v !== undefined && v !== "";
+                const grid = (rows) => '<dl class="grid grid-cols-2 gap-x-4 gap-y-3.5">' +
+                    rows.filter(([, v]) => has(v)).map(([k, v]) =>
+                        '<div class="min-w-0"><dt class="text-[11.5px] text-slate-500">' + esc(k) + '</dt>' +
+                        '<dd class="mt-0.5 text-[13.5px] font-semibold text-slate-900 break-words">' + esc(v) + '</dd></div>'
+                    ).join("") + '</dl>';
+                const section = (title, inner) =>
+                    '<section><h4 class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">' + esc(title) + '</h4>' + inner + '</section>';
+
+                const payment = { full: "Full payment", half: "50% down payment" }[d.paymentOption] || d.paymentOption;
+                const owes = parseFloat(String(d.remaining ?? "0").replace(/,/g, "")) > 0;
+                const money = (k, v, strong) => has(v)
+                    ? '<div class="flex items-center justify-between gap-3 py-1.5"><dt class="text-[13px] ' + (strong ? "font-semibold text-slate-900" : "text-slate-600") + '">' + esc(k) + '</dt>' +
+                      '<dd class="text-[13.5px] font-bold tabular-nums ' + (strong ? (owes ? "text-[#E8710A]" : "text-emerald-600") : "text-slate-900") + '">₱' + esc(v) + '</dd></div>'
+                    : "";
+
+                field("body").innerHTML =
+                    section("Room", grid([
+                        ["Room type", d.roomType],
+                        ["Room", d.roomNumber],
+                        ["Floor", d.floor],
+                        ["Bed", d.bed],
+                        ["Daily rate", d.dailyRent ? "₱" + d.dailyRent : null],
+                    ])) +
+                    section("Stay", grid([
+                        ["Check-in", d.checkIn],
+                        ["Check-out", d.checkOut],
+                        ["Length of stay", d.nights ? d.nights + (d.nights === 1 ? " day" : " days") : null],
+                        ["Submitted", d.submitted],
+                    ])) +
+                    section("Payment",
+                        '<div class="rounded-xl bg-slate-50 border border-slate-100 px-4 py-2.5">' +
+                            (has(payment) ? '<p class="text-[12px] text-slate-500 pb-1.5 mb-1 border-b border-slate-200/70">Option: <span class="font-semibold text-slate-700">' + esc(payment) + '</span></p>' : "") +
+                            '<dl>' + money("Total charges", d.total) + money("Paid upfront", d.paid) +
+                            '<div class="border-t border-slate-200/70 mt-1 pt-1">' + money("Remaining balance", d.remaining, true) + '</div></dl>' +
+                        '</div>') +
+                    (d.note ? '<p class="bg-emerald-50 text-emerald-800 text-[12.5px] px-3.5 py-2.5 rounded-lg">' + esc(d.note) + '</p>' : "");
+                field("body").scrollTop = 0;
 
                 lastFocus = document.activeElement;
                 modal.classList.remove("hidden");

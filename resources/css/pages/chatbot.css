@@ -147,13 +147,6 @@
     color: var(--cb-orange-2);
 }
 
-.cb-hint-wave {
-    display: inline-block;
-    margin-right: 4px;
-    animation: cb-wave 1.6s ease-in-out 2;
-    transform-origin: 70% 70%;
-}
-
 @keyframes cb-wave {
     0%, 60%, 100% { transform: rotate(0); }
     15%, 45% { transform: rotate(14deg); }
