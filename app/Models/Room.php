@@ -41,6 +41,16 @@ class Room extends Model
         return $this->hasOne(VirtualTour::class);
     }
 
+    /**
+     * Rooms shown to tenants and visitors: only those with a published
+     * virtual tour. A room without one stays admin-only (it can't be
+     * browsed, booked or requested in a room change).
+     */
+    public function scopeListed($query)
+    {
+        return $query->whereHas('virtualTour', fn ($q) => $q->where('status', 'Published'));
+    }
+
     public function tenants(): HasMany
     {
         return $this->hasMany(Tenant::class);

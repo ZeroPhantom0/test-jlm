@@ -247,6 +247,34 @@ class Reservation extends Model
 
     // ---- Helpers ----
 
+    /**
+     * Per-day rent for this booking, stored as the tenant's rent_rate on
+     * approval and used to price stay extensions.
+     *
+     * total_charges is the price of the WHOLE stay, so it must never be used
+     * as a daily rate. Barkada rooms are a flat nightly rate (+ ₱150 per extra
+     * occupant per night), so total ÷ nights gives that night rate. Every
+     * other room type is the room's daily rent (the optional companion fee is
+     * a one-time charge, not per day).
+     */
+    public function dailyRate(): float
+    {
+        $room = $this->room;
+        $roomRate = (float) ($room?->daily_rent ?? 0);
+
+        $nights = ($this->check_in && $this->check_out)
+            ? max(1, (int) $this->check_in->diffInDays($this->check_out))
+            : 0;
+
+        $isBarkada = $room && str_contains((string) $room->room_type, 'Barkada');
+
+        if ($nights > 0 && ($isBarkada || $roomRate <= 0)) {
+            return round((float) $this->total_charges / $nights, 2);
+        }
+
+        return $roomRate;
+    }
+
     public static function generateReferenceNo(): string
     {
         $lastId = static::max('id') ?? 0;
@@ -320,7 +348,7 @@ class Reservation extends Model
         $billed = (float) \App\Models\Invoice::where('tenant_id', $this->user?->tenant?->id)
             ->where(function ($q) {
                 $q->where('description', 'like', '%remaining%')
-                    ->orWhere('description', 'like', '%' . $this->reference_no . '%');
+                    ->orWhere(fn ($ref) => $ref->forRef($this->reference_no));
             })
             ->sum('balance');
 

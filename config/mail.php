@@ -115,4 +115,7 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    // Inbox that receives the landing page "Send us a Message" form
+    'contact_address' => env('MAIL_CONTACT_ADDRESS', 'admin.jlmcozycabin@gmail.com'),
+
 ];

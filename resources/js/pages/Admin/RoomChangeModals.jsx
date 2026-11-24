@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
+import OccupantsList from "../../components/OccupantsList";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -444,6 +445,8 @@ export default function RoomChangeModals() {
                                 {availabilityConfig.label}
                             </span>
                         </div>
+
+                        <OccupantsList occupants={request.occupants} />
 
                         {/* Reason */}
                         <div>

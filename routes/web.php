@@ -5,7 +5,9 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ChatbotController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\IdVerificationController;
 use App\Http\Controllers\PublicTourViewerController;
 use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\TenantNotificationController;
@@ -31,7 +33,7 @@ use App\Http\Controllers\Admin\VirtualTourController;
 
 // Tenant Controllers
 use App\Http\Controllers\Tenant\TenantAnnouncementController;
-use App\Http\Controllers\Tenant\TenantDashboardController;
+use App\Http\Controllers\Tenant\TenantHomeController;
 use App\Http\Controllers\Tenant\TenantHistoryController;
 use App\Http\Controllers\Tenant\TenantMaintenanceController;
 use App\Http\Controllers\Tenant\TenantMessageController;
@@ -59,7 +61,12 @@ Route::prefix('chatbot')->name('chatbot.')->middleware('throttle:60,1')->group(f
     Route::get('/faq/{faq}',           [ChatbotController::class, 'faq'])->name('faq');
 });
 
-Route::get('/tour/{virtualTour}', [PublicTourViewerController::class, 'show'])
+// Landing-page contact form → emails the admin inbox (public, rate-limited)
+Route::post('/contact', [ContactController::class, 'send'])
+    ->middleware('throttle:5,1')
+    ->name('contact.send');
+
+Route::get('/tour/{virtualTour}',[PublicTourViewerController::class, 'show'])
     ->name('tour.viewer');
 
 Route::get('/tour-scene-data/{scene}', function (TourScene $scene) {
@@ -144,6 +151,11 @@ Route::group([], function () {
 
     Route::post('/identity-verification', [AuthController::class, 'storeIdentityVerification'])
         ->middleware('onboarding.step:identity');
+
+    // ID scanner (PhilippineIdScanner): checks the text OCR'd in the browser
+    Route::post('/api/id-verification/verify', [IdVerificationController::class, 'verify'])
+        ->middleware(['onboarding.step:identity', 'throttle:15,1'])
+        ->name('id-verification.verify');
 });
 
 
@@ -156,14 +168,14 @@ Route::middleware(['auth', 'onboarding.complete', 'prevent.back.cache'])
     ->name('tenants.')
     ->group(function () {
 
-        // ---------- Dashboard ----------
-        Route::get('/',               [TenantDashboardController::class, 'index'])->name('dashboard');
-        Route::get('/dashboard/rooms', [TenantDashboardController::class, 'rooms'])->name('dashboard.rooms');
+        // ---------- Home ----------
+        Route::get('/',           [TenantHomeController::class, 'index'])->name('home');
+        Route::get('/home/rooms', [TenantHomeController::class, 'rooms'])->name('home.rooms');
         
         // Payment processing (moved from Billing)
-        Route::post('/dashboard/pay',            [TenantDashboardController::class, 'pay'])->name('dashboard.pay');
-        Route::post('/dashboard/cancel-payment', [TenantDashboardController::class, 'cancelPayment'])->name('dashboard.cancel-payment');
-        Route::post('/dashboard/parse-receipt',  [TenantDashboardController::class, 'parseReceipt'])->name('dashboard.parse-receipt');
+        Route::post('/home/pay',            [TenantHomeController::class, 'pay'])->name('home.pay');
+        Route::post('/home/cancel-payment', [TenantHomeController::class, 'cancelPayment'])->name('home.cancel-payment');
+        Route::post('/home/parse-receipt',  [TenantHomeController::class, 'parseReceipt'])->name('home.parse-receipt');
 
         Route::get('/notifications/feed', [TenantNotificationController::class, 'index'])
             ->name('notifications.feed');

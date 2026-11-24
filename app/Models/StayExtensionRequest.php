@@ -11,6 +11,22 @@ class StayExtensionRequest extends Model
 {
     protected $table = 'stay_extension_requests';
 
+    /**
+     * The reference is always "#SE-<id>". generateReferenceNo() can only
+     * guess the id before insert (max+1), which drifts after a delete, and
+     * the fee invoice is tagged with the real id — so pin it here.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (self $model) {
+            $ref = '#SE-' . $model->id;
+            if ($model->reference_no !== $ref) {
+                $model->reference_no = $ref;
+                $model->saveQuietly();
+            }
+        });
+    }
+
     protected $fillable = [
         'reference_no',
         'tenant_id',

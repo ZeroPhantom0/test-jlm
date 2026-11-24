@@ -79,7 +79,7 @@ class BillingService
             $billedRemaining = (float) Invoice::where('tenant_id', $tenant->id)
                 ->where(function ($q) use ($approved) {
                     $q->where('description', 'like', '%remaining%')
-                      ->orWhere('description', 'like', '%' . $approved->reference_no . '%');
+                      ->orWhere(fn ($ref) => $ref->forRef($approved->reference_no));
                 })
                 ->sum('balance');
 
@@ -147,7 +147,7 @@ class BillingService
         $existing = Invoice::where('tenant_id', $tenant?->id)
             ->where(function ($q) use ($reservation) {
                 $q->where('description', 'like', '%remaining%')
-                  ->orWhere('description', 'like', '%' . $reservation->reference_no . '%');
+                  ->orWhere(fn ($ref) => $ref->forRef($reservation->reference_no));
             })
             ->first();
 
@@ -249,19 +249,28 @@ class BillingService
      *
      * @return int[] ids of the removed invoices
      */
-    public static function voidServiceRequestInvoices(?string $ref): array
+    /**
+     * Invoices whose description carries exactly this reference ("#SE-1"
+     * must not match "#SE-12"). Soft-deleted invoices are excluded.
+     *
+     * @return \Illuminate\Support\Collection<int, Invoice>
+     */
+    public static function invoicesForRef(?string $ref, ?array $statuses = null)
     {
         if (! $ref) {
-            return [];
+            return collect();
         }
 
-        $pattern = '/' . preg_quote($ref, '/') . '(?!\d)/';
+        return Invoice::query()
+            ->forRef($ref)
+            ->when($statuses, fn ($q) => $q->whereIn('status', $statuses))
+            ->orderBy('id')
+            ->get();
+    }
 
-        $invoices = Invoice::query()
-            ->where('description', 'like', '%' . $ref . '%')
-            ->whereIn('status', ['Pending', 'Unpaid'])
-            ->get()
-            ->filter(fn (Invoice $inv) => preg_match($pattern, (string) $inv->description));
+    public static function voidServiceRequestInvoices(?string $ref): array
+    {
+        $invoices = self::invoicesForRef($ref, ['Pending', 'Unpaid']);
 
         $ids = [];
         foreach ($invoices as $inv) {

@@ -27,7 +27,7 @@ class LandingController extends Controller
                 $hasIdentity = $user->identityVerification()->exists();
 
                 if ($hasPersonal && $hasIdentity) {
-                    return redirect()->route('tenants.dashboard');
+                    return redirect()->route('tenants.home');
                 }
 
                 return redirect()->route('personal-information');

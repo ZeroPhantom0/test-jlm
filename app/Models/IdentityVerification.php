@@ -3,10 +3,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ProtectsIdentityDocuments;
 use Illuminate\Database\Eloquent\Model;
 
 class IdentityVerification extends Model
 {
+    use ProtectsIdentityDocuments;
+
     /** Live: Admin → Tenants table + that tenant's dashboard refresh */
     protected static function booted(): void
     {
@@ -20,6 +23,13 @@ class IdentityVerification extends Model
         'id_front',
         'id_back',
         'status',
+        'id_number',            // encrypted, see ProtectsIdentityDocuments
+        'verification_status',  // automatic scan: verified | pending_review | failed
+        'verified_at',
+    ];
+
+    protected $casts = [
+        'verified_at' => 'datetime',
     ];
 
     public function user()

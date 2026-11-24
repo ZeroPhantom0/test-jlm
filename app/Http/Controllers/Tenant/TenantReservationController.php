@@ -11,7 +11,7 @@ use App\Models\Invoice;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\Tenant;
-use App\Services\TenantDashboardService;
+use App\Services\TenantHomeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,7 +39,7 @@ class TenantReservationController extends Controller
         return view('tenants.reservations', [
             'tenant'         => $tenant,
             'myReservations' => $this->buildReservationCards($allMyReservations),
-            'bills'          => app(TenantDashboardService::class)->outstandingBills($user),
+            'bills'          => app(TenantHomeService::class)->outstandingBills($user),
             'reservations'   => $this->reservationsForReact($allMyReservations),
             'rooms'          => $rooms,
         ]);
@@ -58,7 +58,7 @@ class TenantReservationController extends Controller
         // "My Reservations" is rendered by the same Blade partial as the page
         $myReservationsHtml = view('tenants.partials.my-reservations', [
             'myReservations' => $this->buildReservationCards($allMyReservations),
-            'bills'          => app(TenantDashboardService::class)->outstandingBills($user),
+            'bills'          => app(TenantHomeService::class)->outstandingBills($user),
         ])->render();
 
         return response()->json([
@@ -270,7 +270,7 @@ class TenantReservationController extends Controller
 
             foreach ($oldPendingReservations as $oldRes) {
                 // Delete associated invoices
-                $oldInvoices = Invoice::where('description', 'like', '%' . $oldRes->reference_no . '%')
+                $oldInvoices = Invoice::forRef($oldRes->reference_no)
                     ->whereIn('status', ['Pending', 'Unpaid', 'Partial'])
                     ->get();
 
@@ -296,9 +296,14 @@ class TenantReservationController extends Controller
 
             [$reservation, $invoice] = DB::transaction(function () use ($validated, $user, $receiptPath) {
 
-                $room = Room::where('id', $validated['room_id'])
+                // Only rooms with a published tour can be booked
+                $room = Room::listed()
+                    ->where('id', $validated['room_id'])
                     ->lockForUpdate()
-                    ->firstOrFail();
+                    ->first();
+                if (! $room) {
+                    throw new \RuntimeException('This room is not available for booking. Please pick another room.');
+                }
 
                 $in  = Carbon::parse($validated['check_in_date']);
                 $out = Carbon::parse($validated['check_out_date']);
@@ -555,7 +560,7 @@ class TenantReservationController extends Controller
             $reservation->update(['status' => 'Rejected']);
 
             $affectedInvoiceIds = Invoice::where('tenant_name', $reservation->tenant_name)
-                ->where('description', 'like', '%' . $reservation->reference_no . '%')
+                ->forRef($reservation->reference_no)
                 ->pluck('id')
                 ->all();
 

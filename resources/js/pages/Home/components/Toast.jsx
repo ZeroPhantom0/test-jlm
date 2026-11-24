@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/Toast.jsx
+// resources/js/pages/Home/components/Toast.jsx
 // Tiny toast bus: call toast("text") from anywhere; <ToastHost/> renders them.
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";

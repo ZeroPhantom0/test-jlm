@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
+import { onlyDecimal, onlyDigits } from '../../utils/numericInput';
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -873,11 +874,12 @@ function EditInvoiceModal({ data, onClose, onSave, saving }) {
                         </label>
                         <input
                             type="text"
+                            inputMode="decimal"
                             maxLength={9} value={form.rate_per_day}
                             onChange={(e) =>
                                 updateField(
                                     "rate_per_day",
-                                    e.target.value.replace(/[^\d.]/g, ""),
+                                    onlyDecimal(e.target.value),
                                 )
                             }
                             className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-[13px] outline-none"
@@ -889,11 +891,12 @@ function EditInvoiceModal({ data, onClose, onSave, saving }) {
                         </label>
                         <input
                             type="text"
+                            inputMode="numeric"
                             maxLength={4} value={form.days}
                             onChange={(e) =>
                                 updateField(
                                     "days",
-                                    e.target.value.replace(/\D/g, ""),
+                                    onlyDigits(e.target.value),
                                 )
                             }
                             className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-[13px] outline-none"
@@ -910,12 +913,13 @@ function EditInvoiceModal({ data, onClose, onSave, saving }) {
                         </label>
                         <input
                             type="text"
+                            inputMode="decimal"
                             maxLength={10} value={form.amount_paid}
                             disabled={isPending}
                             onChange={(e) =>
                                 updateField(
                                     "amount_paid",
-                                    e.target.value.replace(/[^\d.]/g, ""),
+                                    onlyDecimal(e.target.value),
                                 )
                             }
                             className={`w-full border border-slate-300 rounded-lg px-3 py-2.5 text-[13px] outline-none ${

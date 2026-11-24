@@ -423,6 +423,7 @@ class ChatbotService
         $rooms = null;
         $getRooms = function () use (&$rooms): Collection {
             return $rooms ??= Room::query()
+                ->listed() // same rooms the landing page shows
                 ->select('room_type', 'daily_rent', 'status', 'total_beds')
                 ->get();
         };

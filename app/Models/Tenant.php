@@ -206,6 +206,9 @@ class Tenant extends Model
 
             'id_type'        => $identity?->id_type ?? null,
             'id_status'      => $identity?->status ?? null,
+            'id_scan_status' => $identity?->verification_status ?? null,
+            'id_number_masked' => $identity?->masked_id_number,
+            'id_verified_at' => $identity?->verified_at?->format('M d, Y') ?? null,
             'id_uploaded_at' => $identity?->created_at?->format('M d, Y') ?? null,
             'id_front_url'   => $identity?->id_front
                 ? asset('storage/' . $identity->id_front)

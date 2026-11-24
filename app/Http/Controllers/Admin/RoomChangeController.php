@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Services\ServiceRequestApproval;
 use App\Support\InputRules;
 use App\Events\InvoiceUpdated;
 use App\Events\ReservationUpdated;
@@ -118,131 +119,51 @@ class RoomChangeController extends Controller
             'admin_notes' => InputRules::text(InputRules::NOTES, false),
         ]);
 
-        if ($roomChangeRequest->tenant && $roomChangeRequest->requested_room_id) {
-            $tenant  = $roomChangeRequest->tenant;
-            $oldRoom = $roomChangeRequest->currentRoom;
-            $newRoom = Room::find($roomChangeRequest->requested_room_id);
+        DB::beginTransaction();
+        try {
+            // Lock + re-check so a double click (or Billing verifying the fee
+            // at the same time) can't move the tenant / bill them twice.
+            $roomChange = RoomChangeRequest::whereKey($roomChangeRequest->id)->lockForUpdate()->first();
 
-            DB::beginTransaction();
-            try {
-                $invoiceCreated = false;
-
-                if ($newRoom) {
-                    // ── 1. Find the tenant's current APPROVED reservation ──
-                    $currentReservation = Reservation::where('user_id', $tenant->user_id)
-                        ->where('status', 'Approved')
-                        ->latest()
-                        ->first();
-
-                    // ── 2. Expire ALL old approved reservations on the old room ──
-                    Reservation::where('user_id', $tenant->user_id)
-                        ->where('status', 'Approved')
-                        ->where('room_id', '!=', $newRoom->id)
-                        ->update([
-                            'status'       => 'Expired',
-                            'processed_by' => $request->user()->id,
-                            'processed_at' => now(),
-                        ]);
-
-                    // ── 3. Move the tenant ──
-                    $tenant->update(['room_id' => $newRoom->id]);
-
-                    // ── 4. Determine the new Bed ID ──
-                    // If the new room requires a bed slot (Bedspace/Barkada) and the old bed ID 
-                    // is either empty or doesn't match the new room's format, pick a valid one.
-                    $newBedId = $currentReservation?->room_bed_id;
-                    
-                    if (in_array($newRoom->room_type, ['Bedspace', 'Barkada Room'])) {
-                        $isValidFormat = $newBedId && preg_match('/^B\d+-[UL]$/', $newBedId);
-                        
-                        // If invalid or empty, grab the first available slot in the new room
-                        if (!$isValidFormat) {
-                            $availableBed = collect($newRoom->bed_slots)->where('status', 'Available')->first();
-                            $newBedId = $availableBed ? $availableBed['id'] : 'B1-U';
-                        }
-                    } else {
-                        // Solo Room doesn't use standard bed IDs
-                        $newBedId = null; 
-                    }
-
-                    // ── 5. Create a NEW approved reservation for the new room ──
-                    if ($currentReservation) {
-                        $newReservation = Reservation::create([
-                            'reference_no'       => Reservation::generateReferenceNo(),
-                            'reservation_number' => Reservation::generateReservationNumber(),
-                            'user_id'            => $tenant->user_id,
-                            'room_id'            => $newRoom->id,
-                            'tenant_name'        => $currentReservation->tenant_name,
-                            'tenant_initial'     => $currentReservation->tenant_initial,
-                            'avatar_bg'          => $currentReservation->avatar_bg,
-                            'avatar_color'       => $currentReservation->avatar_color,
-                            'email'              => $currentReservation->email,
-                            'phone'              => $currentReservation->phone,
-                            'desired_room'       => $newRoom->room_number,
-                            'room_bed_id'        => $newBedId, // <-- Use the corrected bed ID
-                            'check_in'           => $currentReservation->check_in,
-                            'check_in_time'      => $currentReservation->check_in_time,
-                            'check_out'          => $currentReservation->check_out,
-                            'check_out_time'     => $currentReservation->check_out_time,
-                            'has_companion'      => $currentReservation->has_companion,
-                            'total_charges'      => $currentReservation->total_charges,
-                            'reservation_fee'    => $currentReservation->reservation_fee,
-                            'payment_option'     => $currentReservation->payment_option,
-                            'payment_method'     => $currentReservation->payment_method,
-                            'remaining'          => $currentReservation->remaining,
-                            'request_details'    => 'Room change from ' . ($oldRoom?->room_number ?? 'N/A') . ' to ' . $newRoom->room_number,
-                            'status'             => 'Approved',
-                            'processed_by'       => $request->user()->id,
-                            'processed_at'       => now(),
-                        ]);
-
-                        // ── 6. Point the tenant to the new reservation ──
-                        $tenant->update([
-                            'approved_reservation_id' => $newReservation->id,
-                        ]);
-                    }
-
-                    // ── 7. Sync both rooms ──
-                    if ($oldRoom) {
-                        $oldRoom->syncStatus();
-                    }
-                    $newRoom->syncStatus();
-
-                    $invoiceCreated = $this->createBillingForNewRoom($roomChangeRequest, $newRoom) !== null;
-                }
-
-                $roomChangeRequest->update([
-                    'status'       => 'Approved',
-                    'admin_notes'  => $validated['admin_notes'] ?? $roomChangeRequest->admin_notes,
-                    'processed_by' => $request->user()->id,
-                    'processed_at' => now(),
-                ]);
-
-                DB::commit();
-
-                if ($invoiceCreated) {
-                    event(new InvoiceUpdated('created', null));
-                }
-                event(new ReservationUpdated('updated', null));
-                event(new ServiceRequestUpdated('room_change', 'approved', $roomChangeRequest->id));
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Room change request approved. Invoice generated.',
-                    'data'    => $roomChangeRequest->fresh(),
-                ]);
-            } catch (\Throwable $e) {
+            if (! $roomChange || $roomChange->status !== 'Pending') {
                 DB::rollBack();
-                report($e);
-                return response()->json([
-                    'message' => 'Failed to approve room change: ' . $e->getMessage(),
-                ], 500);
+                return response()->json(['message' => 'This request has already been processed.'], 422);
             }
+
+            $result = ServiceRequestApproval::applyRoomChange($roomChange, $request->user()->id, $validated['admin_notes'] ?? null);
+
+            if (! $result['applied']) {
+                DB::rollBack();
+                return response()->json(['message' => 'Invalid room change request. Tenant or room missing.'], 422);
+            }
+
+            // The tenant normally paid the fee upfront when submitting; that
+            // invoice is verified in Billing. Only bill here when none exists
+            // (e.g. a request the admin created).
+            $invoice = BillingService::invoicesForRef($roomChange->reference_no)->isEmpty()
+                ? $this->createBillingForNewRoom($roomChange, $result['newRoom'], $result['checkOut'])
+                : null;
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json([
+                'message' => 'Failed to approve room change: ' . $e->getMessage(),
+            ], 500);
         }
 
+        if ($invoice) {
+            event(new InvoiceUpdated('created', $invoice->id));
+        }
+        event(new ReservationUpdated('updated', null));
+        event(new ServiceRequestUpdated('room_change', 'approved', $roomChange->id));
+
         return response()->json([
-            'message' => 'Invalid room change request. Tenant or room missing.',
-        ], 422);
+            'success' => true,
+            'message' => 'Room change request approved.' . ($invoice ? ' Invoice generated.' : ''),
+            'data'    => $roomChange->fresh(),
+        ]);
     }
 
     public function reject(Request $request, RoomChangeRequest $roomChangeRequest)
@@ -331,9 +252,10 @@ class RoomChangeController extends Controller
 
     /**
      * Bill the tenant from TODAY until their check-out date,
-     * prorated at the new room's daily rent.
+     * prorated at the new room's daily rent. $checkOut is the stay's
+     * check-out from before the move (tenants have no check_out column).
      */
-    private function createBillingForNewRoom(RoomChangeRequest $request, Room $newRoom): ?Invoice
+    private function createBillingForNewRoom(RoomChangeRequest $request, Room $newRoom, $checkOut = null): ?Invoice
     {
         $tenant = $request->tenant;
 
@@ -341,14 +263,18 @@ class RoomChangeController extends Controller
             return null;
         }
 
-        $ratePerDay = (float) $newRoom->daily_rent;
+        // Barkada: flat nightly rate + ₱150 per person beyond the room's beds
+        $extraPax   = $newRoom->room_type === 'Barkada Room'
+            ? max(0, (int) $request->num_occupants - (int) $newRoom->total_beds)
+            : 0;
+        $ratePerDay = (float) $newRoom->daily_rent + ($extraPax * 150);
 
         // Bill from TODAY → tenant's check-out.
         // Fallback to +30 days if the tenant has no check-out set,
         // matching the estimate shown on the tenant side.
         $startDate = now()->startOfDay();
-        $endDate   = $tenant->check_out
-            ? \Carbon\Carbon::parse($tenant->check_out)->startOfDay()
+        $endDate   = $checkOut
+            ? \Carbon\Carbon::parse($checkOut)->startOfDay()
             : now()->addDays(30)->startOfDay();
 
         // Guard against a check-out that is today or already in the past.

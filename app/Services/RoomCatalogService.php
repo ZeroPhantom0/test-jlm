@@ -78,7 +78,7 @@ class RoomCatalogService
             'virtualTour' => fn ($q) => $q->where('status', 'Published')->with('scenes'),
             'tenants'     => fn ($q) => $q->where('status', 'active')->with(['approvedReservation', 'user']),
         ])
-            ->whereHas('virtualTour', fn ($q) => $q->where('status', 'Published'))
+            ->listed() // published virtual tour only
             ->orderByRaw("
                 CASE
                     WHEN room_type LIKE '%Solo%'     THEN 1

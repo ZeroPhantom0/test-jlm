@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/SuccessModal.jsx
+// resources/js/pages/Home/components/SuccessModal.jsx
 import React, { useRef } from "react";
 import { createPortal } from "react-dom";
 import { useDialog } from "./RoomDetailDrawer";
@@ -10,7 +10,7 @@ const VARIANTS = {
         body: (room) => (room ? `Room ${room} is on hold for you while we check your payment.` : "We're checking your payment."),
         steps: [
             ["fa-solid fa-magnifying-glass-dollar", "We verify your payment", "The admin checks your receipt and reference number."],
-            ["fa-regular fa-bell", "You'll be notified", "An email and a dashboard notification once it's approved."],
+            ["fa-regular fa-bell", "You'll be notified", "An email and an in-app notification once it's approved."],
             ["fa-solid fa-wallet", "Settle any balance", "If you paid 50% down, the rest is due at check-in."],
             ["fa-solid fa-key", "Move in", "Arrive on your check-in date and enjoy your stay!"],
         ],
@@ -21,7 +21,7 @@ const VARIANTS = {
         body: (room) => (room ? `Welcome to Room ${room}. Here's what to do next.` : "Your stay is confirmed."),
         steps: [
             ["fa-solid fa-scroll", "Read the house rules", "Quiet hours, visitors and shared spaces."],
-            ["fa-solid fa-wallet", "Settle any balance", "Your dashboard shows anything still due."],
+            ["fa-solid fa-wallet", "Settle any balance", "My Reservations shows anything still due."],
             ["fa-solid fa-key", "Move in", "Bring a valid ID on your check-in date."],
         ],
         cta: { label: "See my room", href: "#my-room" },
@@ -53,7 +53,7 @@ function SuccessModalInner({ variant = "submitted", room, onClose }) {
                     <a href={v.cta.href} onClick={v.cta.href.startsWith("#") ? onClose : undefined} data-autofocus className={cx(btn.primary, btn.md, "flex-1")}>
                         {v.cta.label} <Arrow />
                     </a>
-                    <button type="button" onClick={onClose} className={cx(btn.secondary, btn.md, "flex-1")}>Back to dashboard</button>
+                    <button type="button" onClick={onClose} className={cx(btn.secondary, btn.md, "flex-1")}>Back to Home</button>
                 </div>
             </div>
         </div>

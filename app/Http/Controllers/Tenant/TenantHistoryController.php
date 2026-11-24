@@ -256,7 +256,7 @@ class TenantHistoryController extends Controller
                 $q->where('tenant_id', $tenant->id);
                 foreach ($refs as $ref) {
                     $q->orWhere(fn ($q2) => $q2->whereNull('tenant_id')
-                        ->where('description', 'like', '%' . $ref . '%'));
+                        ->forRef($ref));
                 }
             })
             ->latest()

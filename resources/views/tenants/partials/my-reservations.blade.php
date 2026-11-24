@@ -1,7 +1,7 @@
 {{--
     "My Reservations" rows (Reservations page). Rendered on page load and by
     TenantReservationController@data for live refreshes, so both always match.
-      $bills          — TenantDashboardService::outstandingBills()  → Pay Now
+      $bills          — TenantHomeService::outstandingBills()  → Pay Now
       $myReservations — Pending + current Approved stays             → View Details
 --}}
 @php

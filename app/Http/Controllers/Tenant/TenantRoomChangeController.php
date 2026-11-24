@@ -53,77 +53,12 @@ class TenantRoomChangeController extends Controller
             ? \Carbon\Carbon::parse($tenant->approvedReservation->check_out)->toDateString()
             : now()->addDays(30)->toDateString();
 
-        // ── FETCH AVAILABLE ROOMS WITH BED SLOTS ──
-        $allRooms = Room::withCount([
-            'tenants as occupied_count' => fn($q) => $q->where('status', 'active')
-        ])
-            ->where('id', '!=', $tenant?->room_id)
-            ->orderBy('room_number')
-            ->get();
-
-        $availableRooms = $allRooms->filter(function ($room) {
-            $emptyBeds = $room->total_beds - $room->occupied_count;
-            return $emptyBeds > 0;
-        })->map(function ($room) use ($tenant, $tenantCheckOut) {
-            $emptyBeds = $room->total_beds - $room->occupied_count;
-
-            $bedSlots = [];
-            if (in_array($room->room_type, ['Bedspace', 'Barkada Room'])) {
-                $heldByTenants = Tenant::where('room_id', $room->id)
-                    ->where('status', 'active')
-                    ->with('approvedReservation')
-                    ->get()
-                    ->pluck('approvedReservation.room_bed_id')
-                    ->filter()
-                    ->all();
-
-                $heldByTenants = array_flip($heldByTenants);
-
-                $heldByReservations = Reservation::where('room_id', $room->id)
-                    ->whereIn('status', ['Pending', 'Approved'])
-                    ->whereNotNull('room_bed_id')
-                    ->where(function ($q) {
-                        $q->whereNull('check_out')
-                            ->orWhereDate('check_out', '>=', now()->toDateString());
-                    })
-                    ->pluck('room_bed_id')
-                    ->all();
-                $heldByReservations = array_flip($heldByReservations);
-
-                $slotIndex = 0;
-                for ($i = 1; $i <= ceil($room->total_beds / 2); $i++) {
-                    foreach (['U' => 'Upper', 'L' => 'Lower'] as $code => $label) {
-                        if ($slotIndex >= $room->total_beds) break 2;
-
-                        $id = "B{$i}-{$code}";
-                        $isOccupied = isset($heldByTenants[$id]) || isset($heldByReservations[$id]);
-
-                        $bedSlots[] = [
-                            'id'     => $id,
-                            'label'  => "Bed {$i} - {$label}",
-                            'status' => $isOccupied ? 'Occupied' : 'Available',
-                        ];
-                        $slotIndex++;
-                    }
-                }
-            }
-
-            return [
-                'id' => $room->id,
-                'room_number' => $room->room_number,
-                'room_type' => $room->room_type,
-                'label' => 'Room ' . $room->room_number . ' (' . $room->room_type . ' - ' . $emptyBeds . ' slot' . ($emptyBeds > 1 ? 's' : '') . ' left)',
-                'bed_slots' => $bedSlots,
-
-                // ── BILLING DATA ──
-                'daily_rent'       => (float) $room->daily_rent,
-                'tenant_check_out' => $tenantCheckOut,
-            ];
-        })->values();
+        // Same rooms + availability as the Home room browser (see movableRooms)
+        $availableRooms = $this->movableRooms($user, $tenant);
 
         $requestsForReact = $requests->mapWithKeys(function ($r) {
             // Fetch the associated invoice to get payment info
-            $invoice = Invoice::where('description', 'like', '%' . $r->reference_no . '%')->first();
+            $invoice = Invoice::forRef($r->reference_no)->first();
 
             return [
                 $r->id => [
@@ -134,6 +69,7 @@ class TenantRoomChangeController extends Controller
                     'submitted'      => $r->created_at?->format('M d, Y') ?? '—',
                     'availability'   => ucfirst(strtolower($r->availability ?? 'Available')),
                     'reason'         => $r->reason,
+                    'occupants'      => $r->occupantsSummary(),
                     'status'         => $r->status,
                     // NEW FIELDS for viewing receipt:
                     'payment_reference' => $invoice?->receipt_no,
@@ -184,6 +120,10 @@ class TenantRoomChangeController extends Controller
         $validated = $request->validate([
             'requested_room' => InputRules::text(InputRules::ROOM_LABEL),
             'room_bed_id'    => InputRules::text(InputRules::ROOM_LABEL, false),
+            // Barkada room: the group moving in (like a Barkada reservation)
+            'num_occupants'     => ['nullable', 'integer', 'min:1', 'max:' . InputRules::MAX_OCCUPANTS],
+            'companion_names'   => ['nullable', 'array', 'max:' . InputRules::MAX_OCCUPANTS],
+            'companion_names.*' => InputRules::name(),
             'reason'         => InputRules::text(InputRules::LONG_TEXT),
             'reference_no'   => InputRules::reference(),
             'receipt'        => InputRules::image(true),
@@ -191,7 +131,9 @@ class TenantRoomChangeController extends Controller
 
         $requestedRoomId = null;
         $availability    = 'AVAILABLE';
-        $newRoom         = Room::find($validated['requested_room']);
+        $tenant->loadMissing('approvedReservation');
+        $movable         = $this->movableRooms($user, $tenant)->firstWhere('id', (int) $validated['requested_room']);
+        $newRoom         = $movable ? Room::find($movable['id']) : null;
 
         if ($newRoom) {
             $requestedRoomId = $newRoom->id;
@@ -202,18 +144,55 @@ class TenantRoomChangeController extends Controller
             };
         }
 
+        if (! $newRoom) {
+            return response()->json(['message' => 'That room is not available for a room change. Please pick another room.'], 422);
+        }
+
+        $isBarkada  = $newRoom->room_type === 'Barkada Room';
+        $occupants  = null;
+        $companions = null;
+        $extraPax   = 0;
+
+        if ($isBarkada) {
+            // Whole room for the group: names instead of a bed
+            $validated['room_bed_id'] = null;
+            $occupants  = (int) ($validated['num_occupants'] ?? 0);
+            $companions = array_values(array_map('trim', $validated['companion_names'] ?? []));
+            $maxPax     = (int) $newRoom->total_beds + 2; // + up to 2 extra mattresses
+
+            if ($occupants < 1 || $occupants > $maxPax) {
+                return response()->json(['message' => "Number of occupants must be between 1 and {$maxPax}."], 422);
+            }
+            if (count($companions) !== $occupants - 1 || in_array('', $companions, true)) {
+                return response()->json(['message' => 'Please enter the name of every companion.'], 422);
+            }
+            $extraPax = max(0, $occupants - (int) $newRoom->total_beds);
+        } elseif ($newRoom->room_type === 'Bedspace') {
+            $slot = collect($movable['bed_slots'])->firstWhere('id', $validated['room_bed_id'] ?? null);
+            if (! $slot) {
+                return response()->json(['message' => 'Please select a bed slot for this room.'], 422);
+            }
+            if ($slot['status'] !== 'Available') {
+                return response()->json(['message' => 'That bed slot is already taken. Please pick another.'], 422);
+            }
+        } else {
+            $validated['room_bed_id'] = null;
+        }
+
         $currentRoomLabel = $tenant->room->room_bed_id ?? $tenant->room->room_number ?? '—';
-        $requestedRoomLabel = $newRoom ? 'Room ' . $newRoom->room_number : $validated['requested_room'];
+        $requestedRoomLabel = 'Room ' . $newRoom->room_number;
 
         if (!empty($validated['room_bed_id'])) {
             $requestedRoomLabel .= ' (' . $validated['room_bed_id'] . ')';
+        } elseif ($isBarkada) {
+            $requestedRoomLabel .= ' (' . $occupants . ' pax)';
         }
 
         // 2. Save the uploaded receipt
         $receiptPath = $request->file('receipt')->store('reservations/' . $user->id, 'public');
 
         // 3. Calculate the Bill (Nights x Rate)
-        $ratePerDay = (float) ($newRoom?->daily_rent ?? 0);
+        $ratePerDay = (float) $newRoom->daily_rent + ($extraPax * 150);
         $startDate = now()->startOfDay();
         $endDate   = $tenant->approvedReservation?->check_out
             ? \Carbon\Carbon::parse($tenant->approvedReservation->check_out)->startOfDay()
@@ -233,6 +212,8 @@ class TenantRoomChangeController extends Controller
                 'current_room'      => $currentRoomLabel,
                 'requested_room'    => $requestedRoomLabel,
                 'availability'      => $availability,
+                'num_occupants'     => $occupants,
+                'companion_names'   => $companions,
                 'reason'            => $validated['reason'],
                 'status'            => 'Pending',
             ]);
@@ -246,7 +227,7 @@ class TenantRoomChangeController extends Controller
                 'room_number'    => $newRoom?->room_number ?? 'N/A',
                 // Ensure #RC- is in the description
                 'description'    => 'Room Change Fee — Moved to Room ' . ($newRoom?->room_number ?? 'N/A')
-                    . ' (' . $nights . ' night' . ($nights === 1 ? '' : 's') . ', Ref: #RC-' . $roomChange->id . ')',
+                    . ' (' . $nights . ' night' . ($nights === 1 ? '' : 's') . ', Ref: ' . $roomChange->reference_no . ')',
                 'check_in'       => $startDate,
                 'check_out'      => $endDate,
                 'rate_per_day'   => $ratePerDay,
@@ -330,7 +311,7 @@ class TenantRoomChangeController extends Controller
             ->where('tenant_id', $tenant?->id)->latest()->get();
 
         $requestsForReact = $requests->mapWithKeys(function ($r) {
-            $invoice = Invoice::where('description', 'like', '%' . $r->reference_no . '%')->first();
+            $invoice = Invoice::forRef($r->reference_no)->first();
 
             return [
                 $r->id => [
@@ -341,6 +322,7 @@ class TenantRoomChangeController extends Controller
                     'submitted' => $r->created_at?->format('M d, Y') ?? '—',
                     'availability' => ucfirst(strtolower($r->availability ?? 'Available')),
                     'reason' => $r->reason,
+                    'occupants' => $r->occupantsSummary(),
                     'status' => $r->status,
                     'payment_reference' => $invoice?->receipt_no,
                     'payment_amount'    => $invoice?->total_amount ?? 0,
@@ -376,5 +358,70 @@ class TenantRoomChangeController extends Controller
             'has_tenant' => (bool) $tenant && (bool) $tenant->room,
             'has_approved_reservation' => $hasApprovedReservation,
         ]);
+    }
+
+    /**
+     * Rooms this tenant can move into — the same rooms, and the same
+     * availability, as the Home / Reservations room browser:
+     *  - listed (published virtual tour) and free right now;
+     *  - never the tenant's current room;
+     *  - Solo / Barkada are taken whole: no one living there, and no other
+     *    booking overlapping today → the tenant's check-out;
+     *  - Bedspace: at least one free bed (picked in the form).
+     *
+     * Shaped for the Room Change form (resources/js/pages/Services/RoomChangeModals.jsx).
+     */
+    private function movableRooms(\App\Models\User $user, ?Tenant $tenant): \Illuminate\Support\Collection
+    {
+        $catalog  = app(\App\Services\RoomCatalogService::class);
+        $mine     = $catalog->reservationsFor($user)->load('room');
+        $checkOut = $tenant?->approvedReservation?->check_out
+            ? \Carbon\Carbon::parse($tenant->approvedReservation->check_out)->startOfDay()
+            : now()->addDays(30)->startOfDay();
+        $today = now()->startOfDay();
+
+        return $catalog->roomCards($mine, $tenant?->room_id)
+            ->filter(function (array $card) use ($user, $tenant, $today, $checkOut) {
+                if (! $card['is_available'] || $card['is_current_room'] || $card['id'] === $tenant?->room_id) {
+                    return false;
+                }
+                if ($card['per_bed']) {
+                    return $card['empty_beds'] > 0;
+                }
+
+                // Whole room: empty now and free for the whole remaining stay
+                if (! empty($card['tenants'])) {
+                    return false;
+                }
+
+                return ! Reservation::where('room_id', $card['id'])
+                    ->where('user_id', '!=', $user->id)
+                    ->whereIn('status', ['Pending', 'Approved'])
+                    ->whereDate('check_in', '<', $checkOut->toDateString())
+                    ->where(fn ($q) => $q->whereNull('check_out')
+                        ->orWhereDate('check_out', '>', $today->toDateString()))
+                    ->exists();
+            })
+            ->map(function (array $card) use ($checkOut) {
+                $label = match (true) {
+                    $card['per_bed'] => 'Room ' . $card['num'] . ' (' . $card['name'] . ' - ' . $card['empty_beds']
+                        . ' slot' . ($card['empty_beds'] === 1 ? '' : 's') . ' left)',
+                    $card['name'] === 'Barkada Room' => 'Room ' . $card['num'] . ' (Barkada Room · good for ' . $card['total_beds'] . ')',
+                    default => 'Room ' . $card['num'] . ' (' . $card['name'] . ')',
+                };
+
+                return [
+                    'id'               => $card['id'],
+                    'room_number'      => $card['num'],
+                    'room_type'        => $card['name'],
+                    'status'           => $card['status'],
+                    'total_beds'       => $card['total_beds'],
+                    'label'            => $label,
+                    'bed_slots'        => $card['per_bed'] ? $card['bed_slots'] : [],
+                    'daily_rent'       => $card['price'],
+                    'tenant_check_out' => $checkOut->toDateString(),
+                ];
+            })
+            ->values();
     }
 }

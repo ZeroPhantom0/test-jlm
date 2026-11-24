@@ -42,6 +42,8 @@ export default function StayExtensionModals() {
     const [currentLeaseEnd, setCurrentLeaseEnd] = useState("");
     const [minRequestedDate, setMinRequestedDate] = useState("");
     const [dailyRent, setDailyRent] = useState(0);
+    // ISO date of the current check-out; extensions are billed from it
+    const [leaseEndDate, setLeaseEndDate] = useState("");
 
     // OCR & Upload State
     const [ocrLoading, setOcrLoading] = useState(false);
@@ -67,6 +69,7 @@ export default function StayExtensionModals() {
         setCurrentLeaseEnd(el.dataset.currentLeaseEnd || "");
         setMinRequestedDate(el.dataset.minRequestedDate || "");
         setDailyRent(Number(el.dataset.dailyRent) || 0);
+        setLeaseEndDate(el.dataset.currentLeaseEndDate || "");
 
         if (el.dataset.requests) {
             try {
@@ -156,7 +159,7 @@ export default function StayExtensionModals() {
         return () => document.removeEventListener("click", handler);
     }, [requestsData, currentLeaseEnd]);
 
-    // Deep link from the dashboard ("Request extension" on your own room):
+    // Deep link from the Home page ("Request extension" on your own room):
     // ?request=1 opens the request form, but only when the page's own
     // "new request" button is enabled (approved stay with a check-out date).
     const deepLinkPending = useRef(null);
@@ -304,15 +307,17 @@ export default function StayExtensionModals() {
     const computeEstimate = () => {
         if (!dailyRent || !form.requested_lease_end) return null;
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        // Same count the server bills: current lease end → requested end.
+        // Both are "YYYY-MM-DD"; compared as UTC days so timezones/DST can't shift it.
+        const toUtcDay = (iso) => {
+            const [y, m, d] = String(iso).split("-").map(Number);
+            return y && m && d ? Date.UTC(y, m - 1, d) : NaN;
+        };
+        const from = toUtcDay(leaseEndDate);
+        const to = toUtcDay(form.requested_lease_end);
+        if (Number.isNaN(from) || Number.isNaN(to)) return null;
 
-        const requestedDate = new Date(form.requested_lease_end);
-        requestedDate.setHours(0, 0, 0, 0);
-
-        const msPerDay = 1000 * 60 * 60 * 24;
-        // Math from TODAY until the newly requested date
-        const days = Math.max(0, Math.round((requestedDate - today) / msPerDay));
+        const days = Math.round((to - from) / 86400000);
 
         if (days <= 0) return null;
 

@@ -40,6 +40,7 @@ export function useLoginValidation(form, fields = ["email", "password"]) {
     const [touched, setTouched] = useState({});
     const [clientErrors, setClientErrors] = useState({});
     const refs = useRef({});
+    const typedIn = useRef({}); // fields the user has actually typed in
 
     const register = (name) => (el) => {
         refs.current[name] = el;
@@ -51,7 +52,22 @@ export function useLoginValidation(form, fields = ["email", "password"]) {
         return err;
     };
 
+    /**
+     * What is really in the input. Browser autofill (saved passwords) shows
+     * values without telling React, so form.data can still be empty: copy
+     * the input's value into the form when they differ.
+     */
+    const currentValue = (name) => {
+        const domValue = refs.current[name]?.value;
+        if (domValue != null && domValue !== form.data[name]) {
+            form.setData(name, domValue);
+            return domValue;
+        }
+        return form.data[name];
+    };
+
     const onChange = (name, value) => {
+        typedIn.current[name] = true;
         form.setData(name, value);
         // Editing a field clears the server message tied to it, plus the
         // generic "incorrect email or password" banner
@@ -60,14 +76,19 @@ export function useLoginValidation(form, fields = ["email", "password"]) {
     };
 
     const onBlur = (name) => {
+        const value = currentValue(name);
+        // Leaving a field you never typed in (e.g. the auto-focused email,
+        // when you first click elsewhere) is not a mistake yet: say nothing.
+        // Submit still checks every field.
+        if (!typedIn.current[name] && !value) return;
         setTouched((prev) => ({ ...prev, [name]: true }));
-        check(name, form.data[name]);
+        check(name, value);
     };
 
     /** Validate everything; focus the first invalid field. Returns true if OK. */
     const validateAll = () => {
         const next = {};
-        fields.forEach((f) => (next[f] = validateLoginField(f, form.data[f])));
+        fields.forEach((f) => (next[f] = validateLoginField(f, currentValue(f))));
         setClientErrors(next);
         setTouched(Object.fromEntries(fields.map((f) => [f, true])));
 

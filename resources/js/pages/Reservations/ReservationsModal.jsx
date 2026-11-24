@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
 import { scanReceipt } from "../../utils/receiptOcr";
+import { onlyDigits } from '../../utils/numericInput';
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -389,7 +390,7 @@ export default function ReservationsModal() {
     const remaining = totalCharges - payNow;
 
     const handleOccupantsChange = (e) => {
-        const val = parseInt(e.target.value) || 0;
+        const val = Math.min(Number(onlyDigits(e.target.value)) || 0, room.total_beds + 2);
         let fixed = Math.min(val, room.total_beds);
         let extra = Math.max(0, val - room.total_beds);
 
@@ -650,7 +651,7 @@ export default function ReservationsModal() {
             setOcrLoading(false);
             setOcrError("");
 
-            // Let other widgets (dashboard room browser) celebrate / refresh
+            // Let other widgets (Home room browser) celebrate / refresh
             window.dispatchEvent(
                 new CustomEvent("reservation:submitted", {
                     detail: { roomId: room.id, roomNumber: room.num, reference: data.reference_no ?? null },
@@ -1039,9 +1040,9 @@ export default function ReservationsModal() {
                                             </span>
                                         </label>
                                         <input
-                                            type="number"
-                                            min="1"
-                                            max={room.total_beds + 2} // Allow up to 2 extra mattresses
+                                            type="text"
+                                            inputMode="numeric"
+                                            maxLength={2} // up to total beds + 2 extra mattresses (capped in handleOccupantsChange)
                                             value={form.num_occupants}
                                             onChange={handleOccupantsChange}
                                             className="w-full bg-white border border-blue-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:border-blue-400"

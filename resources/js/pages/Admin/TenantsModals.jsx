@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Modal from '../../components/Modal';
 import { LIMITS } from "../../utils/inputLimits";
+import { onlyDecimal, onlyPhone } from '../../utils/numericInput';
 
 // ---------- helpers ----------
 
@@ -319,6 +320,15 @@ export default function TenantsModals() {
                                                 <a href={tenant.id_front_url} target="_blank" rel="noopener noreferrer" className="w-full h-full block">
                                                     <img src={tenant.id_front_url} alt="Valid ID (Front)" className="w-full h-full object-cover hover:scale-105 transition" />
                                                 </a>
+                                            ) : tenant.id_scan_status === 'verified' ? (
+                                                <div className="w-full h-full bg-emerald-50 flex flex-col items-center justify-center text-center px-2">
+                                                    <i className="fa-solid fa-circle-check text-emerald-500 text-lg"></i>
+                                                    <span className="text-[11px] font-bold text-emerald-800 mt-1">Verified by ID scan</span>
+                                                    {tenant.id_number_masked && (
+                                                        <span className="text-[10.5px] text-emerald-700">ID {tenant.id_number_masked}</span>
+                                                    )}
+                                                    <span className="text-[10px] text-emerald-600/80 mt-0.5">Photo not kept (RA 10173)</span>
+                                                </div>
                                             ) : (
                                                 <span className="text-xs text-slate-400">Not uploaded</span>
                                             )}
@@ -326,7 +336,7 @@ export default function TenantsModals() {
                                     </div>
                                     <div className="flex flex-col gap-1.5">
                                         <div className="text-[10px] font-bold text-slate-500 flex items-center gap-1.5">
-                                            <i className="fa-regular fa-address-card"></i> BACK SIDE
+                                            <i className="fa-regular fa-address-card"></i> BACK / SELFIE WITH ID
                                         </div>
                                         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white h-[120px] flex items-center justify-center">
                                             {tenant.id_back_url ? (
@@ -341,6 +351,19 @@ export default function TenantsModals() {
                                 </div>
                                 <p className="text-center text-[11px] text-slate-400">Click an image to view full size</p>
                             </>
+                        ) : tenant.id_scan_status === 'verified' ? (
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 text-center">
+                                <i className="fa-solid fa-circle-check text-emerald-500 text-2xl"></i>
+                                <p className="text-[13px] font-bold text-emerald-800 mt-2">
+                                    Verified by ID scan{tenant.id_verified_at ? ` on ${tenant.id_verified_at}` : ''}
+                                </p>
+                                {tenant.id_number_masked && (
+                                    <p className="text-xs text-emerald-700 mt-1">ID number {tenant.id_number_masked}</p>
+                                )}
+                                <p className="text-[11px] text-emerald-600/80 mt-2">
+                                    The ID photo was not kept, per the Data Privacy Act (RA 10173).
+                                </p>
+                            </div>
                         ) : (
                             <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-6 text-center">
                                 <i className="fa-regular fa-id-card text-slate-300 text-2xl"></i>
@@ -394,8 +417,9 @@ export default function TenantsModals() {
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mobile Number</label>
                                 <input
                                     type="text"
-                                    maxLength={LIMITS.PHONE} value={form.phone}
-                                    onChange={set('phone')}
+                                    inputMode="tel"
+                                    maxLength={LIMITS.PHONE} value={form.phone ?? ''}
+                                    onChange={(e) => setForm((f) => ({ ...f, phone: onlyPhone(e.target.value) }))}
                                     className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
                                 />
                             </div>
@@ -448,11 +472,13 @@ export default function TenantsModals() {
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Rent Rate (₱)</label>
                                 <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    max={LIMITS.RENT_MAX} value={form.rent_rate}
-                                    onChange={set('rent_rate')}
+                                    type="text"
+                                    inputMode="decimal"
+                                    maxLength={9} value={form.rent_rate ?? ''}
+                                    onChange={(e) => {
+                                        const v = onlyDecimal(e.target.value);
+                                        if (v === '' || Number(v) <= LIMITS.RENT_MAX) setForm((f) => ({ ...f, rent_rate: v }));
+                                    }}
                                     className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
                                 />
                             </div>

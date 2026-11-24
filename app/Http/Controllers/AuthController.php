@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use App\Services\PendingSignup;
+use App\Services\IdScanResult;
 use App\Support\InputRules;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -29,7 +30,7 @@ use Laravel\Socialite\Facades\Socialite;
 class AuthController extends Controller
 {
     /** Valid ID types accepted on the identity verification step (no "other"). */
-    private const ID_TYPES = ['passport', 'drivers-license', 'national-id', 'sss', 'philhealth', 'umid', 'postal-id', 'voter-id'];
+    private const ID_TYPES = \App\Services\PhilippineIdVerifier::ID_TYPES;
 
     // ============ TENANT LOGIN (STEP 1) ============
     public function showLogin()
@@ -998,15 +999,25 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'id_type'                => ['required', 'string', \Illuminate\Validation\Rule::in(self::ID_TYPES)],
-            'id_front'               => InputRules::image(! $existing?->id_front),
+            'id_front'               => InputRules::image(true), // must be the scanned photo
             'id_back'                => InputRules::image(false),
             'verification_agreement' => ['accepted'],
         ]);
 
+        // Only an ID the scanner verified is accepted, and only for the exact
+        // photo and ID type it checked (see IdScanResult)
+        $scan = IdScanResult::for($validated['id_type'], $request->file('id_front'));
+        if (($scan['status'] ?? null) !== 'verified') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'id_front' => 'Your ID could not be verified. Please scan it again before continuing.',
+            ]);
+        }
+
         // ── Pending sign-up: THIS is where the account is created ──
         if ($pending) {
             $draft = PendingSignup::get();
-            $user = PendingSignup::complete($validated['id_type'], $request->file('id_front'), $request->file('id_back'));
+            $user = PendingSignup::complete($validated['id_type'], $request->file('id_front'), $request->file('id_back'), $scan);
+            IdScanResult::forget();
 
             Auth::login($user);
             $request->session()->regenerate();
@@ -1030,13 +1041,21 @@ class AuthController extends Controller
             || $existing->id_type !== $validated['id_type']
             || $request->hasFile('id_front') || $request->hasFile('id_back');
 
-        $frontPath = $existing?->id_front;
-        if ($request->hasFile('id_front')) {
-            $frontPath = $request->file('id_front')->store('ids/' . $user->id, 'public');
+        // ID photo: not kept once the scanner verified it (RA 10173)
+        if ($existing?->id_front) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($existing->id_front);
         }
+        $frontPath = IdScanResult::keepPhotos($scan)
+            ? $request->file('id_front')->store('ids/' . $user->id, 'public')
+            : null;
 
+        // Optional selfie with the ID: kept when given, so an admin can see
+        // the person matches the ID
         $backPath = $existing?->id_back;
         if ($request->hasFile('id_back')) {
+            if ($backPath) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($backPath);
+            }
             $backPath = $request->file('id_back')->store('ids/' . $user->id, 'public');
         }
 
@@ -1046,9 +1065,9 @@ class AuthController extends Controller
                 'id_type'  => $validated['id_type'],
                 'id_front' => $frontPath,
                 'id_back'  => $backPath,
-                'status'   => 'pending',
-            ]
+            ] + IdScanResult::attributes($scan)
         );
+        IdScanResult::forget();
 
         if ($hasChanges) {
             AuditLogger::log([

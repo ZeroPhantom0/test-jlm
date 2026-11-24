@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/HeroSearch.jsx
+// resources/js/pages/Home/components/HeroSearch.jsx
 // "Find your perfect space to stay." — photo hero with a search bar that
 // applies its choices to the room browser below (Explore).
 import React, { useEffect, useState } from "react";
@@ -54,8 +54,8 @@ export default function HeroSearch({ firstName, filters, onExplore }) {
                 className="absolute inset-0 w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-r from-[#0F1A33]/90 via-[#0F1A33]/70 to-[#0F1A33]/35" aria-hidden="true" />
 
-            {/* Fills the first screen under the sticky header (≈88px); search bar sits at the bottom */}
-            <div className="relative max-w-[1440px] mx-auto px-4 md:px-6 xl:px-8 pt-12 pb-8 sm:pb-12 min-h-[max(560px,calc(100dvh-88px))] flex flex-col">
+            {/* Fills the first screen under the sticky navbar (72px); search bar sits at the bottom */}
+            <div className="relative max-w-[1440px] mx-auto px-4 md:px-6 xl:px-8 pt-12 pb-8 sm:pb-12 min-h-[max(560px,calc(100dvh-72px))] flex flex-col">
                 <div className="flex-1 flex flex-col justify-center">
                     <p className="text-[14px] sm:text-[15px] text-white/85 mb-3 rb-fade-up">Welcome back, {firstName}!</p>
                     <h1 id="dash-hero-title" className="font-extrabold tracking-tight leading-[1.1] text-[32px] sm:text-[42px] lg:text-[50px] rb-fade-up">

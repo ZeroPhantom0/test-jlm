@@ -1,9 +1,10 @@
-// resources/js/pages/Dashboard/TenantDashboard.jsx
+// resources/js/pages/Home/TenantHome.jsx
 //
-// Tenant dashboard:
+// Tenant Home:
 //   1. Hero — "Find your perfect space to stay." with a room search bar
 //   2. "Choose your kind of comfort" — Solo / Barkada / Bedspace categories
-//   3. Browse rooms — the filterable room browser
+//   3. Browse rooms — the filterable room browser (#browse-rooms). The
+//      navbar's "Explore Rooms" link points at /tenants#browse-rooms.
 // Bills, reservations and room details live on the Reservations page;
 // past activity lives on the History page.
 import React, { useCallback, useEffect, useState } from "react";
@@ -18,7 +19,7 @@ import ToastHost from "./components/Toast";
 
 const BROWSER_ID = "browse-rooms";
 
-export default function TenantDashboard(initial) {
+export default function TenantHome(initial) {
     const [success, setSuccess] = useState(null);
     const [detail, setDetail] = useState(null);
     // Bumped by the hero / categories so the browser jumps to "All Rooms"
@@ -66,6 +67,21 @@ export default function TenantDashboard(initial) {
 
     const scrollToBrowser = () =>
         requestAnimationFrame(() => document.getElementById(BROWSER_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+
+    // Navbar "Explore Rooms" (/tenants#browse-rooms): the browser only exists
+    // once React has mounted, so the browser's own anchor jump can't find it.
+    useEffect(() => {
+        const onHash = () => {
+            if (window.location.hash === `#${BROWSER_ID}`) scrollToBrowser();
+        };
+        onHash();
+        window.addEventListener("hashchange", onHash);
+        window.addEventListener("home:explore", scrollToBrowser);
+        return () => {
+            window.removeEventListener("hashchange", onHash);
+            window.removeEventListener("home:explore", scrollToBrowser);
+        };
+    }, []);
 
     const explore = useCallback((patch) => {
         catalog.updateFilters(patch);

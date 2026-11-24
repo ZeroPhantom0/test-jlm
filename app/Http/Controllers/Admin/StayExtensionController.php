@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Services\ServiceRequestApproval;
 use App\Support\InputRules;
 use App\Events\InvoiceUpdated;
 use App\Events\ReservationUpdated;
@@ -101,35 +102,32 @@ class StayExtensionController extends Controller
             'admin_notes' => InputRules::text(InputRules::NOTES, false),
         ]);
 
-        if ($stayExtensionRequest->status !== 'Pending') {
-            return response()->json([
-                'message' => 'This request has already been processed.',
-            ], 422);
-        }
-
         DB::beginTransaction();
         try {
-            $tenant      = $stayExtensionRequest->tenant;
-            $reservation = $tenant?->approvedReservation;
+            // Lock + re-check: a double click, or Billing verifying the fee at
+            // the same time, must not extend / bill twice.
+            $stayExtensionRequest = StayExtensionRequest::whereKey($stayExtensionRequest->id)->lockForUpdate()->first();
 
-            if ($reservation) {
-                $reservation->update([
-                    'check_out' => $stayExtensionRequest->requested_lease_end,
-                ]);
+            if (! $stayExtensionRequest || $stayExtensionRequest->status !== 'Pending') {
+                DB::rollBack();
+                return response()->json([
+                    'message' => 'This request has already been processed.',
+                ], 422);
             }
 
-            $invoice = $this->createExtensionInvoice($stayExtensionRequest, $reservation);
+            // Bill first: the rate/days come from the request, the lease end
+            // from before the extension.
+            $invoice = $this->createExtensionInvoice($stayExtensionRequest, $stayExtensionRequest->tenant?->approvedReservation);
 
-            $stayExtensionRequest->update([
-                'status'       => 'Approved',
-                'admin_notes'  => $validated['admin_notes'] ?? $stayExtensionRequest->admin_notes,
-                'processed_by' => $request->user()->id,
-                'processed_at' => now(),
-            ]);
+            $reservation = ServiceRequestApproval::applyStayExtension(
+                $stayExtensionRequest,
+                $request->user()->id,
+                $validated['admin_notes'] ?? null,
+            );
 
             DB::commit();
 
-            if ($invoice) {
+            if ($invoice && $invoice->wasRecentlyCreated) {
                 event(new InvoiceUpdated('created', $invoice->id));
             }
             event(new ReservationUpdated('updated', $reservation?->id));
@@ -138,7 +136,7 @@ class StayExtensionController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Stay extension approved.'
-                    . ($invoice ? ' Extension invoice generated.' : ''),
+                    . ($invoice && $invoice->wasRecentlyCreated ? ' Extension invoice generated.' : ''),
                 'data'    => $stayExtensionRequest->fresh(),
                 'invoice' => $invoice,
             ]);
@@ -287,9 +285,8 @@ class StayExtensionController extends Controller
             return null;
         }
 
-        $existing = Invoice::where('description', 'like', '%' . $request->reference_no . '%')
-            ->where('description', 'like', '%Extension%')
-            ->first();
+        // The tenant normally paid upfront when submitting (Pending in Billing)
+        $existing = BillingService::invoicesForRef($request->reference_no)->first();
 
         if ($existing) {
             return $existing;

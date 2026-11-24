@@ -213,7 +213,7 @@ export default function PaymentModal() {
             fd.append("reference_number", referenceNumber || "");
             if (receipt) fd.append("receipt", receipt);
 
-            const res = await fetch("/tenants/dashboard/pay", {
+            const res = await fetch("/tenants/home/pay", {
                 method: "POST",
                 headers: { Accept: "application/json", "X-CSRF-TOKEN": csrf() },
                 body: fd,
@@ -242,7 +242,7 @@ export default function PaymentModal() {
         if (!cancelTarget) return;
         setCancelSaving(true);
         try {
-            const res = await fetch("/tenants/dashboard/cancel", {
+            const res = await fetch("/tenants/home/cancel-payment", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

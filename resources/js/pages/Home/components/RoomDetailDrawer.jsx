@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/RoomDetailDrawer.jsx
+// resources/js/pages/Home/components/RoomDetailDrawer.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { btn, cx, peso, tourHref } from "./ui";

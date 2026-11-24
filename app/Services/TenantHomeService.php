@@ -9,16 +9,16 @@ use App\Support\InputRules;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Builds what the tenant dashboard shows: the hero search, the
+ * Builds what the tenant Home page shows: the hero search, the
  * "Choose your kind of comfort" categories and the room browser.
  * Also builds the outstanding-bills list the Reservations page uses.
  * The controllers stay thin: they only validate input and return view / JSON.
  */
-class TenantDashboardService
+class TenantHomeService
 {
     private const GCASH_NUMBER = '0917-123-4567';
 
-    /** Cover photo + copy for each room category on the dashboard. */
+    /** Cover photo + copy for each room category on the Home page. */
     private const CATEGORIES = [
         'Solo Room' => [
             'title' => 'Solo Rooms',
@@ -37,7 +37,7 @@ class TenantDashboardService
         ],
     ];
 
-    /** Dashboard payload: greeting name, room categories and the room browser. */
+    /** Home payload: greeting name, room categories and the room browser. */
     public function payload($user, array $roomFilters = []): array
     {
         $rooms = $this->roomBrowserPayload($roomFilters);
@@ -87,7 +87,7 @@ class TenantDashboardService
     }
 
     /**
-     * Everything the dashboard room browser needs: the filtered, sorted,
+     * Everything the Home room browser needs: the filtered, sorted,
      * paginated list of available rooms plus the top recommendations.
      * Availability is computed per room (bed slots, live stays), so the
      * filtering/paging runs over the computed cards rather than in SQL.
@@ -237,7 +237,7 @@ class TenantDashboardService
         $query = Invoice::where('tenant_id', $tenant->id)
             ->whereIn('status', ['Unpaid', 'Partial', 'Overdue', 'Pending']);
         foreach ($rejectedRefs as $ref) {
-            $query->where('description', 'NOT LIKE', "%{$ref}%");
+            $query->withoutRef($ref);
         }
         $invoices = $query->orderBy('due_date')->get();
 

@@ -272,7 +272,8 @@ class ReservationController extends Controller
                 [
                     'room_id'                 => $reservation->room_id,
                     'approved_reservation_id' => $reservation->id,
-                    'rent_rate'               => $reservation->total_charges,
+                    // Per-day rate (total_charges is the whole stay)
+                    'rent_rate'               => $reservation->dailyRate(),
                     'status'                  => 'active',
                 ]
             );
@@ -498,7 +499,7 @@ class ReservationController extends Controller
         };
 
         $alreadyPaid = Invoice::query()
-            ->where('description', 'like', '%' . $reservation->reference_no . '%')
+            ->forRef($reservation->reference_no)
             ->where('status', 'Paid')
             ->exists();
 
@@ -507,7 +508,7 @@ class ReservationController extends Controller
         }
 
         $invoice = Invoice::query()
-            ->where('description', 'like', '%' . $reservation->reference_no . '%')
+            ->forRef($reservation->reference_no)
             ->latest()
             ->first();
 
@@ -569,7 +570,7 @@ class ReservationController extends Controller
     private function deleteInvoicesOnRejection(Reservation $reservation): array
     {
         $invoices = Invoice::query()
-            ->where('description', 'like', '%' . $reservation->reference_no . '%')
+            ->forRef($reservation->reference_no)
             ->whereIn('status', ['Unpaid', 'Partial', 'Pending'])
             ->get();
 

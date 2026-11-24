@@ -93,14 +93,15 @@ class PendingSignup
      * @return User the new, persisted user
      * @throws ValidationException if the email was taken in the meantime
      */
-    public static function complete(string $idType, UploadedFile $idFront, ?UploadedFile $idBack): User
+    /** @param array|null $scan ID scanner result, see IdScanResult::for() */
+    public static function complete(string $idType, UploadedFile $idFront, ?UploadedFile $idBack, ?array $scan = null): User
     {
         $draft = self::get();
         $personal = $draft['personal'];
 
         $moved = [];
         try {
-            $user = DB::transaction(function () use ($draft, $personal, $idType, $idFront, $idBack, &$moved) {
+            $user = DB::transaction(function () use ($draft, $personal, $idType, $idFront, $idBack, $scan, &$moved) {
                 // Someone may have registered this email while this draft was open
                 if (User::where('email', $draft['email'])->lockForUpdate()->exists()) {
                     throw ValidationException::withMessages([
@@ -135,8 +136,14 @@ class PendingSignup
                     'profile_picture'  => $profilePath,
                 ]);
 
-                $front = $idFront->store('ids/' . $user->id, 'public');
-                $moved[] = $front;
+                // ID photo: not kept once the scanner verified it (RA 10173)
+                $front = null;
+                if (IdScanResult::keepPhotos($scan)) {
+                    $front = $idFront->store('ids/' . $user->id, 'public');
+                    $moved[] = $front;
+                }
+
+                // Optional selfie with the ID: kept when given, for admins
                 $back = $idBack ? $idBack->store('ids/' . $user->id, 'public') : null;
                 if ($back) $moved[] = $back;
 
@@ -145,8 +152,7 @@ class PendingSignup
                     'id_type'  => $idType,
                     'id_front' => $front,
                     'id_back'  => $back,
-                    'status'   => 'pending',
-                ]);
+                ] + IdScanResult::attributes($scan));
 
                 return $user;
             });

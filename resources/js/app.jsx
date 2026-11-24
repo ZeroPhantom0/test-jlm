@@ -7,7 +7,7 @@ import Echo from "laravel-echo";
 import Pusher from "pusher-js";
 
 // Tenant components
-import TopHeader from "./components/TopHeader";
+import TenantNavbar from "./components/tenant/TenantNavbar";
 
 // Admin components
 import AdminTopHeader from "./components/AdminTopHeader";
@@ -59,10 +59,9 @@ import initSettingsForms from "./utils/settingsForms";
 import initSessionTimeout from "./utils/sessionTimeout";
 import { initShellSnapshots } from "./utils/shellCache";
 
-import TenantDashboard from "./pages/Dashboard/TenantDashboard";
+import TenantHome from "./pages/Home/TenantHome";
 import { initPageMotion } from "./utils/motion";
 import AdminSidebar from "./components/AdminSidebar";
-import Sidebar from "./components/Sidebar";
 
 
 // ============================================================
@@ -248,11 +247,12 @@ if (import.meta.hot) {
 // EXISTING REACT COMPONENT MOUNTER (Tenant & Admin portals)
 // ============================================================
 function mountReact() {
-    const tenantHeader = document.querySelector('[data-react="top-header"]');
-    if (tenantHeader && !tenantHeader.dataset.mounted) {
-        const props = JSON.parse(tenantHeader.dataset.props || "{}");
-        createRoot(tenantHeader).render(<TopHeader {...props} />);
-        tenantHeader.dataset.mounted = "true";
+    // Tenant top navbar (replaces the old sidebar + top header)
+    const tenantNavbar = document.querySelector('[data-react="tenant-navbar"]');
+    if (tenantNavbar && !tenantNavbar.dataset.mounted) {
+        const props = JSON.parse(tenantNavbar.dataset.props || "{}");
+        createRoot(tenantNavbar).render(<TenantNavbar {...props} />);
+        tenantNavbar.dataset.mounted = "true";
     }
 
     const adminHeader = document.querySelector('[data-react="admin-top-header"]');
@@ -269,13 +269,6 @@ function mountReact() {
             el.dataset.mounted = "true";
         }
     };
-
-    const tenantSidebar = document.getElementById("tenant-sidebar-root");
-    if (tenantSidebar && !tenantSidebar.dataset.mounted) {
-        const props = JSON.parse(tenantSidebar.dataset.props || "{}");
-        createRoot(tenantSidebar).render(<Sidebar {...props} />);
-        tenantSidebar.dataset.mounted = "true";
-    }
 
     const adminSidebar = document.getElementById("admin-sidebar-root");
     if (adminSidebar && !adminSidebar.dataset.mounted) {
@@ -305,12 +298,12 @@ function mountReact() {
 
     mountIfExists("tenant-reservations-modals", TenantReservationsModal);
 
-    // Tenant dashboard (props = TenantDashboardService payload)
-    const dashboardRoot = document.getElementById("tenant-dashboard");
-    if (dashboardRoot && !dashboardRoot.dataset.mounted) {
-        const props = JSON.parse(dashboardRoot.dataset.props || "{}");
-        createRoot(dashboardRoot).render(<TenantDashboard {...props} />);
-        dashboardRoot.dataset.mounted = "true";
+    // Tenant Home (props = TenantHomeService payload)
+    const homeRoot = document.getElementById("tenant-home");
+    if (homeRoot && !homeRoot.dataset.mounted) {
+        const props = JSON.parse(homeRoot.dataset.props || "{}");
+        createRoot(homeRoot).render(<TenantHome {...props} />);
+        homeRoot.dataset.mounted = "true";
     }
     mountIfExists("tenant-announcements-modals", TenantAnnouncementsModals);
     mountIfExists("tenant-history-modals", TenantHistoryModals);

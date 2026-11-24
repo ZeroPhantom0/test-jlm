@@ -10,6 +10,22 @@ class RoomChangeRequest extends Model
 {
     protected $table = 'room_change_requests';
 
+    /**
+     * The reference is always "#RC-<id>". generateReferenceNo() can only
+     * guess the id before insert (max+1), which drifts after a delete, and
+     * the fee invoice is tagged with the real id — so pin it here.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (self $model) {
+            $ref = '#RC-' . $model->id;
+            if ($model->reference_no !== $ref) {
+                $model->reference_no = $ref;
+                $model->saveQuietly();
+            }
+        });
+    }
+
     protected $fillable = [
         'reference_no',
         'tenant_id',
@@ -18,6 +34,8 @@ class RoomChangeRequest extends Model
         'current_room',
         'requested_room',
         'availability',
+        'num_occupants',
+        'companion_names',
         'reason',
         'admin_notes',
         'status',
@@ -26,6 +44,8 @@ class RoomChangeRequest extends Model
     ];
 
     protected $casts = [
+        'num_occupants'   => 'integer',
+        'companion_names' => 'array',
         'processed_at' => 'datetime',
         'created_at'   => 'datetime',
         'updated_at'   => 'datetime',
@@ -147,6 +167,7 @@ class RoomChangeRequest extends Model
             'requested_room' => $this->requested_room,
             'availability'   => $this->availability,
             'reason'         => $this->reason,
+            'occupants'      => $this->occupantsSummary(),
             'admin_notes'    => $this->admin_notes ?? '',
             'created_at'     => $this->created_at?->format('M d, Y'),
             'payment_reference' => $this->reference_no, // Assuming the reference number is passed here
@@ -155,5 +176,36 @@ class RoomChangeRequest extends Model
                 ? asset('storage/' . $this->proof_of_payment) 
                 : null,
         ];
+    }
+
+    /**
+     * Barkada group for this move: lead guest (the tenant) + companions.
+     * null for every other room type.
+     *
+     * @return array{total:int, lead:string, companions:array<int,string>}|null
+     */
+    public function occupantsSummary(): ?array
+    {
+        if (! $this->num_occupants) {
+            return null;
+        }
+
+        return [
+            'total'      => (int) $this->num_occupants,
+            'lead'       => $this->tenant?->user?->name ?? 'Tenant',
+            'companions' => array_values(array_filter((array) $this->companion_names)),
+        ];
+    }
+
+    /** "[Barkada Occupants]" block, same format as a Barkada reservation. */
+    public function occupantsDetails(): string
+    {
+        $o = $this->occupantsSummary();
+        if (! $o) {
+            return '';
+        }
+
+        return "[Barkada Occupants]:\nTotal Occupants: {$o['total']}\n"
+            . 'Companions: ' . (implode(', ', $o['companions']) ?: '—');
     }
 }

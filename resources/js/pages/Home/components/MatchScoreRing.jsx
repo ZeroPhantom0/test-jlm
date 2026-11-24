@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/MatchScoreRing.jsx
+// resources/js/pages/Home/components/MatchScoreRing.jsx
 import React from "react";
 import { useCountUp } from "../../../utils/motion";
 import { cx } from "./ui";

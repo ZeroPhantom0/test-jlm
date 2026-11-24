@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Modal from '../../components/Modal';
 import { LIMITS } from "../../utils/inputLimits";
+import { onlyDecimal, onlyDigits as digitsOnly } from '../../utils/numericInput';
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -27,7 +28,6 @@ const computeRoomBedId = (roomNumber, upper, lower) => {
     return `R${roomNumber}-B${total}-${suffix}`;
 };
 
-const digitsOnly = (val) => String(val).replace(/\D/g, '');
 
 export default function RoomsModals() {
     const [showAdd, setShowAdd] = useState(false);
@@ -398,7 +398,7 @@ export default function RoomsModals() {
                                     type="text"
                                     inputMode="decimal"
                                     maxLength={9} value={form.daily_rent}
-                                    onChange={(e) => updateField('daily_rent', e.target.value.replace(/[^\d.]/g, ''))}
+                                    onChange={(e) => updateField('daily_rent', onlyDecimal(e.target.value))}
                                     placeholder="Enter Amount"
                                     className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-[13px] outline-none focus:border-blue-400"
                                 />
@@ -631,7 +631,7 @@ export default function RoomsModals() {
                                     type="text"
                                     inputMode="decimal"
                                     maxLength={9} value={form.daily_rent ?? ''}
-                                    onChange={(e) => updateField('daily_rent', e.target.value.replace(/[^\d.]/g, ''))}
+                                    onChange={(e) => updateField('daily_rent', onlyDecimal(e.target.value))}
                                     className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-[13px] outline-none"
                                 />
                             </div>

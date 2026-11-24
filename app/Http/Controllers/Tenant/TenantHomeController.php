@@ -1,5 +1,5 @@
 <?php
-// app/Http/Controllers/Tenant/TenantDashboardController.php
+// app/Http/Controllers/Tenant/TenantHomeController.php
 
 namespace App\Http\Controllers\Tenant;
 
@@ -8,38 +8,38 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Reservation;
 use App\Models\Tenant;
-use App\Services\TenantDashboardService;
+use App\Services\TenantHomeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
-class TenantDashboardController extends Controller
+class TenantHomeController extends Controller
 {
     // -------------------------------------------------------
-    // GET /tenants/dashboard
+    // GET /tenants  (Home)
     // -------------------------------------------------------
-    public function index(Request $request, TenantDashboardService $dashboard)
+    public function index(Request $request, TenantHomeService $home)
     {
         // Bad filter params in a shared/bookmarked URL shouldn't break the
-        // dashboard — fall back to defaults instead of redirecting.
-        $filters = Validator::make($request->query(), $dashboard->roomFilterRules());
+        // Home page — fall back to defaults instead of redirecting.
+        $filters = Validator::make($request->query(), $home->roomFilterRules());
 
-        return view('tenants.dashboard', [
+        return view('tenants.home', [
             'user'      => Auth::user(),
-            'dashboard' => $dashboard->payload(Auth::user(), $filters->fails() ? [] : $filters->validated()),
+            'home'      => $home->payload(Auth::user(), $filters->fails() ? [] : $filters->validated()),
         ]);
     }
 
     // -------------------------------------------------------
-    // GET /tenants/dashboard/rooms  (JSON — room browser)
+    // GET /tenants/home/rooms  (JSON — room browser)
     // -------------------------------------------------------
-    public function rooms(Request $request, TenantDashboardService $dashboard)
+    public function rooms(Request $request, TenantHomeService $home)
     {
-        $validated = $request->validate($dashboard->roomFilterRules());
+        $validated = $request->validate($home->roomFilterRules());
 
-        return response()->json($dashboard->roomBrowserPayload($validated));
+        return response()->json($home->roomBrowserPayload($validated));
     }
 
     // ============================================================
@@ -51,7 +51,9 @@ class TenantDashboardController extends Controller
         session()->save();
 
         $validated = $request->validate([
-            'invoice_ref'      => InputRules::reference(),
+            // An invoice number ("tn-205") or, for a reservation's remaining
+            // balance, its reference ("#RSV-101") — reference() rejects the "#"
+            'invoice_ref'      => ['required', 'string', 'max:' . InputRules::REFERENCE_NO, 'regex:/^#?[A-Za-z0-9][A-Za-z0-9\-\/ ]*$/'],
             // Bank transfer is no longer offered to tenants
             'payment_method'   => ['required', 'in:gcash,counter,GCash,Over The Counter'],
             'reference_number' => InputRules::reference(false),
@@ -88,6 +90,26 @@ class TenantDashboardController extends Controller
             if (! $invoice && ! $reservation) {
                 DB::rollBack();
                 return response()->json(['message' => 'Invoice or reservation not found, or already paid/pending.'], 404);
+            }
+
+            // The reservation's `remaining` only drops once the admin verifies,
+            // so a second submit (double click, another tab) would find the
+            // reservation again and open a duplicate balance invoice.
+            if ($reservation) {
+                $open = Invoice::forRef($reservation->reference_no)
+                    ->where('tenant_id', $tenant->id)
+                    ->where('description', 'like', 'Reservation balance%')
+                    ->whereIn('status', ['Pending', 'Unpaid', 'Partial', 'Overdue'])
+                    ->first();
+
+                if ($open) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => $open->status === 'Pending'
+                            ? 'You already submitted a payment for this balance. It is awaiting admin verification.'
+                            : 'This balance already has a bill. Please pay it from your bills list.',
+                    ], 409);
+                }
             }
 
             $receiptPath = null;
@@ -152,27 +174,41 @@ class TenantDashboardController extends Controller
         $user   = Auth::user();
         $tenant = Tenant::where('user_id', $user->id)->firstOrFail();
 
-        $invoice = Invoice::where('transaction_no', $validated['invoice_ref'])
-            ->where('tenant_id', $tenant->id)
-            ->where('status', 'Pending')
-            ->first();
+        // Lock + re-check: the admin may be verifying this very payment
+        [$invoice, $oldReceipt] = DB::transaction(function () use ($validated, $tenant) {
+            $invoice = Invoice::where('transaction_no', $validated['invoice_ref'])
+                ->where('tenant_id', $tenant->id)
+                ->where('status', 'Pending')
+                ->lockForUpdate()
+                ->first();
 
+            $oldReceipt = $invoice?->receipt_path;
+            if ($invoice) {
+                $invoice->update(\App\Services\BillingService::revertSubmission($invoice) + [
+                    'receipt_path' => null,
+                    'receipt_no'   => null,
+                ]);
+            }
+
+            return [$invoice, $oldReceipt];
+        });
+
+        // Called with fetch(): a redirect would read as success, so answer in JSON
         if (! $invoice) {
-            return back()->with('error', 'Pending invoice not found.');
+            return $request->expectsJson()
+                ? response()->json(['message' => 'This payment is no longer pending (it may already be verified).'], 404)
+                : back()->with('error', 'Pending invoice not found.');
         }
 
-        if ($invoice->receipt_path && Storage::disk('public')->exists($invoice->receipt_path)) {
-            Storage::disk('public')->delete($invoice->receipt_path);
+        if ($oldReceipt && Storage::disk('public')->exists($oldReceipt)) {
+            Storage::disk('public')->delete($oldReceipt);
         }
-
-        $invoice->update(\App\Services\BillingService::revertSubmission($invoice) + [
-            'receipt_path' => null,
-            'receipt_no'   => null,
-        ]);
 
         event(new \App\Events\InvoiceUpdated('cancelled', $invoice->id));
 
-        return back()->with('success', 'Submission cancelled. You can pay again.');
+        return $request->expectsJson()
+            ? response()->json(['message' => 'Submission cancelled. You can pay again.'])
+            : back()->with('success', 'Submission cancelled. You can pay again.');
     }
 
     public function parseReceipt(Request $request)

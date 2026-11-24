@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/RoomCard.jsx
+// resources/js/pages/Home/components/RoomCard.jsx
 import React, { useState } from "react";
 import { useCountUp, useInView } from "../../../utils/motion";
 import { Arrow, btn, cx, peso, tourHref } from "./ui";

@@ -804,7 +804,91 @@ function RoomCard({ room }) {
 /* ============================================================
    CONTACT
    ============================================================ */
+const CONTACT_DETAILS = [
+    { icon: "bi-telephone", label: "PHONE", value: "+63 912 345 6789", href: "tel:+639123456789" },
+    { icon: "bi-envelope", label: "EMAIL", value: "info@jlmcozycabin.com", href: "mailto:info@jlmcozycabin.com" },
+    { icon: "bi-geo-alt", label: "ADDRESS", value: "1517 M.H. Del Pilar St., Ermita, Manila" },
+    { icon: "bi-clock", label: "OFFICE HOURS", value: "Mon–Sun, 8:00 AM – 8:00 PM" },
+];
+
+const CONTACT_EMPTY = { first_name: "", last_name: "", email: "", message: "", website: "" };
+
+// Laravel's XSRF-TOKEN cookie (the Inertia page has no csrf meta tag)
+function xsrfToken() {
+    const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : "";
+}
+
 function ContactSection() {
+    const [form, setForm] = useState(CONTACT_EMPTY);
+    const [errors, setErrors] = useState({});
+    const [status, setStatus] = useState({ state: "idle", message: "" }); // idle | sending | sent | error
+
+    const set = (key) => (e) => {
+        setForm((f) => ({ ...f, [key]: e.target.value }));
+        if (errors[key]) setErrors((er) => ({ ...er, [key]: undefined }));
+    };
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (status.state === "sending") return;
+        setStatus({ state: "sending", message: "" });
+        setErrors({});
+
+        try {
+            const res = await fetch("/contact", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
+                    "X-XSRF-TOKEN": xsrfToken(),
+                },
+                credentials: "same-origin",
+                body: JSON.stringify(form),
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (res.ok) {
+                setForm(CONTACT_EMPTY);
+                setStatus({ state: "sent", message: data.message || "Thanks! Your message has been sent." });
+                return;
+            }
+            if (res.status === 422 && data.errors) {
+                setErrors(Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, v[0]])));
+                setStatus({ state: "idle", message: "" });
+                return;
+            }
+            const message =
+                res.status === 429
+                    ? "Too many messages. Please wait a minute and try again."
+                    : res.status === 419
+                      ? "Your session expired. Please refresh the page and try again."
+                      : data.message || "Something went wrong. Please try again.";
+            setStatus({ state: "error", message });
+        } catch {
+            setStatus({ state: "error", message: "Network error. Please check your connection and try again." });
+        }
+    };
+
+    const sending = status.state === "sending";
+
+    const field = (key, id, label, props) => (
+        <div className="contact-field">
+            <label htmlFor={id}>{label}</label>
+            <input
+                id={id}
+                value={form[key]}
+                onChange={set(key)}
+                required
+                aria-invalid={!!errors[key]}
+                aria-describedby={errors[key] ? `${id}-err` : undefined}
+                {...props}
+            />
+            {errors[key] && <p className="contact-error" id={`${id}-err`}>{errors[key]}</p>}
+        </div>
+    );
+
     return (
         <section className="contact-section" id="contact">
             <div className="contact-container">
@@ -816,49 +900,86 @@ function ContactSection() {
                     </h2>
                     <p className="contact-description">
                         Have questions about room availability, pricing, or our
-                        facilities? We're happy to help. Reach out through any
-                        of the channels below.
+                        facilities? We're happy to help. Reach out or fill in
+                        the form.
                     </p>
+
+                    <ul className="contact-details-grid">
+                        {CONTACT_DETAILS.map((d) => (
+                            <li className="contact-detail" key={d.label}>
+                                <div className="contact-icon" aria-hidden="true">
+                                    <i className={`bi ${d.icon}`} />
+                                </div>
+                                <div>
+                                    <small>{d.label}</small>
+                                    {d.href ? <a href={d.href}>{d.value}</a> : <p>{d.value}</p>}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
                 </div>
 
-                <div className="contact-details-grid">
-                    <div className="contact-detail">
-                        <div className="contact-icon">
-                            <i className="bi bi-telephone" />
-                        </div>
-                        <div>
-                            <small>PHONE</small>
-                            <p>+63 912 345 6789</p>
-                        </div>
+                <form className="contact-form-card" onSubmit={submit} noValidate>
+                    <h3>Send us a Message</h3>
+
+                    {/* Honeypot: hidden from people, bots fill it in */}
+                    <input
+                        type="text"
+                        name="website"
+                        value={form.website}
+                        onChange={set("website")}
+                        className="contact-hp"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                    />
+
+                    <div className="contact-form-row">
+                        {field("first_name", "contact-first", "First Name", { type: "text", placeholder: "Juan", autoComplete: "given-name", maxLength: 100 })}
+                        {field("last_name", "contact-last", "Last Name", { type: "text", placeholder: "Dela Cruz", autoComplete: "family-name", maxLength: 100 })}
                     </div>
-                    <div className="contact-detail">
-                        <div className="contact-icon">
-                            <i className="bi bi-envelope" />
-                        </div>
-                        <div>
-                            <small>EMAIL</small>
-                            <p>info@jlmcozycabin.com</p>
-                        </div>
+
+                    {field("email", "contact-email", "Email Address", { type: "email", placeholder: "juan@example.com", autoComplete: "email", maxLength: 254 })}
+
+                    <div className="contact-field">
+                        <label htmlFor="contact-message">Message</label>
+                        <textarea
+                            id="contact-message"
+                            rows={4}
+                            placeholder="Tell us about yourself and what you're looking for..."
+                            maxLength={2000}
+                            required
+                            value={form.message}
+                            onChange={set("message")}
+                            aria-invalid={!!errors.message}
+                            aria-describedby={errors.message ? "contact-message-err" : undefined}
+                        />
+                        {errors.message && <p className="contact-error" id="contact-message-err">{errors.message}</p>}
                     </div>
-                    <div className="contact-detail">
-                        <div className="contact-icon">
-                            <i className="bi bi-geo-alt" />
-                        </div>
-                        <div>
-                            <small>ADDRESS</small>
-                            <p>1517 M.H. Del Pilar St., Ermita, Manila</p>
-                        </div>
+
+                    <button type="submit" className="contact-submit" disabled={sending}>
+                        {sending ? (
+                            <>
+                                <i className="bi bi-arrow-repeat contact-spin" aria-hidden="true" /> Sending…
+                            </>
+                        ) : (
+                            "Send Message"
+                        )}
+                    </button>
+
+                    <div aria-live="polite">
+                        {status.state === "sent" && (
+                            <p className="contact-status contact-status--ok">
+                                <i className="bi bi-check-circle-fill" aria-hidden="true" /> {status.message}
+                            </p>
+                        )}
+                        {status.state === "error" && (
+                            <p className="contact-status contact-status--err" role="alert">
+                                <i className="bi bi-exclamation-circle-fill" aria-hidden="true" /> {status.message}
+                            </p>
+                        )}
                     </div>
-                    <div className="contact-detail">
-                        <div className="contact-icon">
-                            <i className="bi bi-clock" />
-                        </div>
-                        <div>
-                            <small>OFFICE HOURS</small>
-                            <p>Mon–Sun, 8:00 AM – 8:00 PM</p>
-                        </div>
-                    </div>
-                </div>
+                </form>
             </div>
         </section>
     );

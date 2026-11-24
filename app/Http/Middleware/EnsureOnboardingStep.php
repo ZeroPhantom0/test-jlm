@@ -50,7 +50,7 @@ class EnsureOnboardingStep
 
         // Fully onboarded → dashboard.
         if ($hasPersonal && $hasIdentity) {
-            return redirect()->route('tenants.dashboard');
+            return redirect()->route('tenants.home');
         }
 
         if ($step === 'identity' && ! $hasPersonal) {

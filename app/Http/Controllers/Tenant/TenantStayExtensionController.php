@@ -43,6 +43,9 @@ class TenantStayExtensionController extends Controller
             ? $currentCheckOut->format('M j, Y')
             : 'Open-ended';
 
+        // ISO date: the extension is billed from here (see store())
+        $currentLeaseEndDate = $currentCheckOut?->toDateString();
+
         $minRequestedDate = $currentCheckOut
             ? $currentCheckOut->copy()->addDay()->toDateString()
             : now()->toDateString();
@@ -59,7 +62,7 @@ class TenantStayExtensionController extends Controller
 
         $requestsForReact = $requests->mapWithKeys(function ($r) {
             // Fetch the associated invoice to get payment info
-            $invoice = Invoice::where('description', 'like', '%' . $r->reference_no . '%')->first();
+            $invoice = Invoice::forRef($r->reference_no)->first();
 
             return [
                 $r->id => [
@@ -89,6 +92,7 @@ class TenantStayExtensionController extends Controller
             'tenant',
             'roomNumber',
             'currentLeaseEnd',
+            'currentLeaseEndDate',
             'minRequestedDate',
             'requests',
             'requestsForReact',
@@ -191,7 +195,7 @@ class TenantStayExtensionController extends Controller
                 'tenant_name'    => $user->name,
                 'room_number'    => $tenant->room?->room_number ?? 'N/A',
                 // Ensure #SE- is in the description
-                'description'    => 'Stay Extension Fee — +' . $extensionDays . ' day' . ($extensionDays === 1 ? '' : 's') . ' (Ref: #SE-' . $stayExtension->id . ')',
+                'description'    => 'Stay Extension Fee — +' . $extensionDays . ' day' . ($extensionDays === 1 ? '' : 's') . ' (Ref: ' . $stayExtension->reference_no . ')',
                 'check_in'       => $currentCheckOut,
                 'check_out'      => $validated['requested_lease_end'],
                 'rate_per_day'   => $ratePerDay,
@@ -239,7 +243,7 @@ class TenantStayExtensionController extends Controller
         $requests = StayExtensionRequest::with('room')->where('tenant_id', $tenant?->id)->latest()->get();
 
         $requestsForReact = $requests->mapWithKeys(function ($r) {
-            $invoice = Invoice::where('description', 'like', '%' . $r->reference_no . '%')->first();
+            $invoice = Invoice::forRef($r->reference_no)->first();
 
             return [
                 $r->id => [

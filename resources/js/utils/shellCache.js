@@ -1,6 +1,6 @@
 // resources/js/utils/shellCache.js
 //
-// Keeps the sidebar + top header visible across full page loads.
+// Keeps the sidebar / top navbar visible across full page loads.
 //
 // Every nav click is a real page load, so the layout arrives with empty
 // mount points and React only fills them once the JS bundle has run —
@@ -15,7 +15,6 @@ const PREFIX = "shell:";
 // Mount points whose HTML is snapshotted. Must match the ids passed to the
 // shell-restore partial in the Blade layouts.
 const SHELL_IDS = [
-    "tenant-sidebar-root",
     "tenant-header-root",
     "admin-sidebar-root",
     "admin-header-root",

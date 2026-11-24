@@ -6,7 +6,7 @@
 // usually 2–10 MB — then asks the server to read the reference number.
 // The ORIGINAL file is still what gets uploaded as payment proof.
 
-const ENDPOINT = "/tenants/dashboard/parse-receipt";
+const ENDPOINT = "/tenants/home/parse-receipt";
 const MAX_EDGE = 2000;
 const MAX_BYTES = 950 * 1024;
 

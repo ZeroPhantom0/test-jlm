@@ -120,6 +120,37 @@ class Invoice extends Model
 
     // ---- Scopes ----
 
+    /**
+     * Invoices whose description carries exactly this reference
+     * ("#RSV-100" / "#RC-3" / "#SE-1"). A plain LIKE '%#RSV-100%' also
+     * matches "#RSV-1000"…"#RSV-1009", so rule out a digit right after it.
+     * Portable (no REGEXP) so it works on MySQL and SQLite alike.
+     */
+    public function scopeForRef($query, string $ref)
+    {
+        $query->where('description', 'like', '%' . $ref . '%');
+        foreach (range(0, 9) as $digit) {
+            $query->where('description', 'not like', '%' . $ref . $digit . '%');
+        }
+
+        return $query;
+    }
+
+    /** Everything except invoices carrying exactly this reference. */
+    public function scopeWithoutRef($query, string $ref)
+    {
+        return $query->where(function ($q) use ($ref) {
+            $q->whereNull('description')
+                ->orWhere('description', 'not like', '%' . $ref . '%')
+                ->orWhere(function ($q2) use ($ref) {
+                    // Contains a longer reference only (e.g. #RSV-1000 vs #RSV-100)
+                    foreach (range(0, 9) as $digit) {
+                        $q2->orWhere('description', 'like', '%' . $ref . $digit . '%');
+                    }
+                });
+        });
+    }
+
     public function scopeUnpaid($query)
     {
         return $query->where('status', 'Unpaid');

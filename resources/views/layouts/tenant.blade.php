@@ -22,29 +22,22 @@
         }
     }
 
-    $headerProps = json_encode([
-        'title'     => $pageTitle ?? 'Dashboard',
-        'userName'  => $user?->personalInformation?->full_name ?? ($user?->name ?? 'Tenant'),
-        'userRole'  => $isTenant ? 'Tenant' : 'New Tenant',
-        'userEmail' => $user?->email ?? '',
-        'avatar'    => $avatarUrl,
-        'isTenant'  => $isTenant,
-    ]);
-
     $broadcastConfig = [
         'key'     => env('PUSHER_APP_KEY', ''),
         'cluster' => env('PUSHER_APP_CLUSTER', 'ap1'),
     ];
 
-    $sidebarProps = json_encode([
-        'active'               => $active ?? 'dashboard',
+    // Top navbar (React): resources/js/components/tenant/TenantNavbar.jsx
+    $navbarProps = json_encode([
+        'active'               => $active ?? 'home',
+        'userEmail'            => $user?->email ?? '',
         'userName'             => $user?->personalInformation?->full_name ?? ($user?->name ?? 'Tenant'),
         'userRole'             => $isTenant ? 'Tenant' : 'New Tenant',
         'avatar'               => $avatarUrl,
         'isTenant'             => $isTenant,
         // Services nav is hidden while there's a remaining balance in Billing
         'servicesLocked'       => $isTenant && \App\Models\Tenant::hasUnsettledBalance($user?->id),
-        // Live badges (kept current over Pusher by the sidebar itself)
+        // Live badges (kept current over Pusher by the navbar itself)
         'badges'               => $user ? \App\Services\SidebarState::tenant($user)['badges'] : [],
         'hasActiveReservation' => ($hasPendingReservation || $hasUnpaidInvoice),
         'hasPastReservations'  => $isTenant ? true : false,
@@ -82,28 +75,22 @@
 
 <body class="bg-slate-50 flex h-full w-full overflow-hidden text-slate-800">
 
-    <div id="mobile-sidebar-overlay" class="fixed inset-0 bg-slate-900/50 z-[999] hidden md:hidden"></div>
-
-    {{-- SIDEBAR (React) --}}
-    <div
-        id="tenant-sidebar-root"
-        data-props="{!! htmlspecialchars($sidebarProps, ENT_QUOTES, 'UTF-8') !!}"
-    ></div>
-
-    {{-- MAIN CONTENT AREA --}}
+    {{-- MAIN CONTENT AREA (scroll container; the navbar sticks to its top) --}}
     <div class="flex-1 flex flex-col min-w-0 h-full overflow-y-auto relative">
 
-        {{-- TOP HEADER (React) --}}
-        <div id="tenant-header-root" data-react="top-header" data-props='{!! $headerProps !!}' class="sticky top-0 z-[100]"></div>
+        {{-- TOP NAVBAR (React). Id kept as tenant-header-root: sticky offsets measure it. --}}
+        <div id="tenant-header-root" data-react="tenant-navbar"
+            data-props="{!! htmlspecialchars($navbarProps, ENT_QUOTES, 'UTF-8') !!}"
+            class="sticky top-0 z-[100] min-h-[72px] bg-[#001d4c]"></div>
 
-        @include('layouts.partials.shell-restore', ['ids' => ['tenant-sidebar-root', 'tenant-header-root']])
+        @include('layouts.partials.shell-restore', ['ids' => ['tenant-header-root']])
 
         <main class="flex-1">
             @if (session('error'))
-                <div class="mx-4 md:mx-6 mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800" role="alert">
+                <div class="mx-4 md:mx-auto md:max-w-6xl md:px-8 mt-4"><div class="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800" role="alert">
                     <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
                     <span>{{ session('error') }}</span>
-                </div>
+                </div></div>
             @endif
             @yield('content')
         </main>

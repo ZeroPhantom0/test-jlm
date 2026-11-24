@@ -44,7 +44,7 @@ class BillingController extends Controller
         }
 
         foreach ($rejectedRefs as $ref) {
-            $query->where('description', 'NOT LIKE', "%{$ref}%");
+            $query->withoutRef($ref);
         }
 
         $invoices = $query->get();
@@ -66,7 +66,7 @@ class BillingController extends Controller
 
         $metricsQuery = Invoice::query();
         foreach ($rejectedRefs as $ref) {
-            $metricsQuery->where('description', 'NOT LIKE', "%{$ref}%");
+            $metricsQuery->withoutRef($ref);
         }
 
         $metrics = [
@@ -107,14 +107,14 @@ class BillingController extends Controller
 
         $rejectedRefs = \App\Models\Reservation::whereIn('status', ['Rejected', 'Cancelled'])->pluck('reference_no')->toArray();
         foreach ($rejectedRefs as $ref) {
-            $query->where('description', 'NOT LIKE', "%{$ref}%");
+            $query->withoutRef($ref);
         }
 
         $invoices = $query->get();
 
         $metricsQuery = Invoice::query();
         foreach ($rejectedRefs as $ref) {
-            $metricsQuery->where('description', 'NOT LIKE', "%{$ref}%");
+            $metricsQuery->withoutRef($ref);
         }
 
         $metrics = [
@@ -419,11 +419,18 @@ class BillingController extends Controller
             ], 422);
         }
 
-        $wasVerified = in_array($invoice->status, self::VERIFIED_STATUSES, true);
-        $collected   = max(0, (float) $invoice->total_amount - (float) $invoice->amount_paid);
-
         DB::beginTransaction();
         try {
+            // Lock + re-check: a double click must not record the payment twice
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
+            if (! $invoice || in_array($invoice->status, ['Paid', 'Pending'], true)) {
+                DB::rollBack();
+                return response()->json(['message' => 'Invoice is already paid or awaiting verification.'], 422);
+            }
+
+            $wasVerified = in_array($invoice->status, self::VERIFIED_STATUSES, true);
+            $collected   = max(0, (float) $invoice->total_amount - (float) $invoice->amount_paid);
+
             $invoice->update([
                 'status'         => 'Paid',
                 'amount_paid'    => $invoice->total_amount,
@@ -595,10 +602,17 @@ class BillingController extends Controller
             return response()->json(['message' => 'Invoice is not pending verification.'], 422);
         }
 
-        $submitted = BillingService::submittedAmount($invoice);
-
         DB::beginTransaction();
         try {
+            // Lock + re-check: two clicks (or two admins) must not apply it twice
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
+            if (! $invoice || $invoice->status !== 'Pending') {
+                DB::rollBack();
+                return response()->json(['message' => 'Invoice is not pending verification.'], 422);
+            }
+
+            $submitted = BillingService::submittedAmount($invoice);
+
             // A remaining-balance payment becomes part of amount_paid only now
             if ((float) $invoice->pending_amount > 0) {
                 $invoice->amount_paid    = (float) $invoice->amount_paid + (float) $invoice->pending_amount;
@@ -685,11 +699,18 @@ class BillingController extends Controller
             return response()->json(['message' => 'Invoice is not pending verification.'], 422);
         }
 
-        $tenantEmail     = $this->getTenantEmail($invoice) ?? $invoice->tenant_name;
-        $submittedAmount = BillingService::submittedAmount($invoice); // before the rejection reverts it
-
         DB::beginTransaction();
         try {
+            // Lock + re-check: two clicks (or two admins) must not apply it twice
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
+            if (! $invoice || $invoice->status !== 'Pending') {
+                DB::rollBack();
+                return response()->json(['message' => 'Invoice is not pending verification.'], 422);
+            }
+
+            $tenantEmail     = $this->getTenantEmail($invoice) ?? $invoice->tenant_name;
+            $submittedAmount = BillingService::submittedAmount($invoice); // before the rejection reverts it
+
             $reservation = $this->reservationForInvoice($invoice);
 
             if ($reservation && $reservation->status === 'Pending') {
@@ -702,7 +723,7 @@ class BillingController extends Controller
                     'proof_of_payment' => null,
                 ]);
                 $reservation->room?->syncStatus();
-                $invoices = Invoice::query()->where('description', 'like', '%' . $reservation->reference_no . '%')->whereIn('status', ['Unpaid', 'Partial', 'Pending'])->get();
+                $invoices = Invoice::query()->forRef($reservation->reference_no)->whereIn('status', ['Unpaid', 'Partial', 'Pending'])->get();
                 foreach ($invoices as $inv) {
                     if ($inv->receipt_path) BillingService::archiveReceipt($inv->receipt_path);
                     $inv->delete();
@@ -896,7 +917,7 @@ class BillingController extends Controller
         if ($reservation->user_id) {
             Tenant::updateOrCreate(['user_id' => $reservation->user_id], [
                 'room_id' => $reservation->room_id, 'approved_reservation_id' => $reservation->id,
-                'rent_rate' => $reservation->total_charges, 'status' => 'active',
+                'rent_rate' => $reservation->dailyRate(), 'status' => 'active',
             ]);
         }
         $reservation->room?->syncStatus();
@@ -917,106 +938,28 @@ class BillingController extends Controller
     {
         $description = (string) $invoice->description;
 
-        // ── 1. ROOM CHANGE ──
+        // ── 1. ROOM CHANGE ── (the fee the tenant paid upfront was verified)
         if (preg_match('/#RC-\d+/', $description, $m)) {
-            $roomChange = \App\Models\RoomChangeRequest::where('reference_no', $m[0])->first();
+            $roomChange = \App\Models\RoomChangeRequest::where('reference_no', $m[0])->lockForUpdate()->first();
 
+            // Already approved from Services? Then the move happened — nothing to redo.
             if ($roomChange && $roomChange->status === 'Pending') {
-                $tenant  = $roomChange->tenant;
-                $newRoom = \App\Models\Room::find($roomChange->requested_room_id);
-
-                if ($newRoom && $tenant) {
-                    $oldRoom = $tenant->room;
-
-                    // 1. Expire old approved reservations on the previous room
-                    \App\Models\Reservation::where('user_id', $tenant->user_id)
-                        ->where('status', 'Approved')
-                        ->where('room_id', '!=', $newRoom->id)
-                        ->update([
-                            'status'       => 'Expired',
-                            'processed_by' => Auth::id(),
-                            'processed_at' => now(),
-                        ]);
-
-                    // 2. Move tenant
-                    $tenant->update(['room_id' => $newRoom->id]);
-
-                    // 3. Create a new approved reservation on the new room
-                    $oldReservation = \App\Models\Reservation::where('user_id', $tenant->user_id)
-                        ->where('status', 'Expired')
-                        ->latest()
-                        ->first();
-
-                    if ($oldReservation) {
-                        $newReservation = \App\Models\Reservation::create([
-                            'reference_no'       => \App\Models\Reservation::generateReferenceNo(),
-                            'reservation_number' => \App\Models\Reservation::generateReservationNumber(),
-                            'user_id'            => $tenant->user_id,
-                            'room_id'            => $newRoom->id,
-                            'tenant_name'        => $oldReservation->tenant_name,
-                            'tenant_initial'     => $oldReservation->tenant_initial,
-                            'avatar_bg'          => $oldReservation->avatar_bg,
-                            'avatar_color'       => $oldReservation->avatar_color,
-                            'email'              => $oldReservation->email,
-                            'phone'              => $oldReservation->phone,
-                            'desired_room'       => $newRoom->room_number,
-                            'room_bed_id'        => $oldReservation->room_bed_id,
-                            'check_in'           => $oldReservation->check_in,
-                            'check_in_time'      => $oldReservation->check_in_time,
-                            'check_out'          => $oldReservation->check_out,
-                            'check_out_time'     => $oldReservation->check_out_time,
-                            'has_companion'      => $oldReservation->has_companion,
-                            'total_charges'      => $oldReservation->total_charges,
-                            'reservation_fee'    => $oldReservation->reservation_fee,
-                            'payment_option'     => $oldReservation->payment_option,
-                            'payment_method'     => $oldReservation->payment_method,
-                            'remaining'          => $oldReservation->remaining,
-                            'request_details'    => 'Room change via payment verification',
-                            'status'             => 'Approved',
-                            'processed_by'       => Auth::id(),
-                            'processed_at'       => now(),
-                        ]);
-
-                        // 4. Repoint tenant to the new reservation
-                        $tenant->update(['approved_reservation_id' => $newReservation->id]);
-                    }
-
-                    // 5. Resync both rooms
-                    if ($oldRoom) $oldRoom->syncStatus();
-                    $newRoom->syncStatus();
-
-                    $roomChange->update([
-                        'status'       => 'Approved',
-                        'processed_by' => Auth::id(),
-                        'processed_at' => now(),
-                    ]);
-
+                $result = \App\Services\ServiceRequestApproval::applyRoomChange($roomChange, Auth::id());
+                if ($result['applied']) {
                     event(new \App\Events\ReservationUpdated('updated', null));
+                    event(new \App\Events\ServiceRequestUpdated('room_change', 'approved', $roomChange->id));
                 }
             }
         }
 
         // ── 2. STAY EXTENSION ──
         if (preg_match('/#SE-\d+/', $description, $m)) {
-            $stayExtension = \App\Models\StayExtensionRequest::where('reference_no', $m[0])->first();
+            $stayExtension = \App\Models\StayExtensionRequest::where('reference_no', $m[0])->lockForUpdate()->first();
 
             if ($stayExtension && $stayExtension->status === 'Pending') {
-                $tenant      = $stayExtension->tenant;
-                $reservation = $tenant?->approvedReservation;
-
-                if ($reservation) {
-                    $reservation->update([
-                        'check_out' => $stayExtension->requested_lease_end,
-                    ]);
-                }
-
-                $stayExtension->update([
-                    'status'       => 'Approved',
-                    'processed_by' => Auth::id(),
-                    'processed_at' => now(),
-                ]);
-
+                $reservation = \App\Services\ServiceRequestApproval::applyStayExtension($stayExtension, Auth::id());
                 event(new \App\Events\ReservationUpdated('updated', $reservation?->id));
+                event(new \App\Events\ServiceRequestUpdated('stay_extension', 'approved', $stayExtension->id));
             }
         }
     }

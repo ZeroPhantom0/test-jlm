@@ -3,11 +3,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { UploadChoiceModal } from './PersonalInformation';
 import CameraCaptureModal from '../../components/CameraCaptureModal';
+import PhilippineIdScanner from '../../components/PhilippineIdScanner';
 import TermsModal from '../Auth/Modals/TermsModal';
 import PrivacyModal from '../Auth/Modals/PrivacyModal';
-
-// Must match AuthController::ID_TYPES
-const ID_TYPES = ['passport', 'drivers-license', 'national-id', 'sss', 'philhealth', 'umid', 'postal-id', 'voter-id'];
 
 const DRAFT_KEY = 'jlm_onboarding_identity_draft';
 
@@ -23,8 +21,9 @@ export default function IdentityVerification({ identity, pendingSignup = false }
     } catch (_) {}
 
     const initial = {
-        // Unknown / retired values (e.g. the old "other") fall back to "Choose ID Type"
-        id_type:                [initialDraft.id_type, identity?.id_type].find((v) => ID_TYPES.includes(v)) ?? '',
+        // Always starts at "Choose ID Type": the ID has to be scanned again on
+        // every visit, so restoring an old choice would only confuse
+        id_type:                '',
         id_front:               null,
         id_back:                null,
         verification_agreement: initialDraft.verification_agreement ?? false,
@@ -32,9 +31,7 @@ export default function IdentityVerification({ identity, pendingSignup = false }
 
     const { data, setData, post, processing, errors } = useForm(initial);
 
-    const [frontPreview, setFrontPreview] = useState(
-        identity?.id_front ? `/storage/${identity.id_front}` : null
-    );
+    const [scanResult, setScanResult] = useState(null);
     const [backPreview, setBackPreview] = useState(
         identity?.id_back ? `/storage/${identity.id_back}` : null
     );
@@ -43,34 +40,28 @@ export default function IdentityVerification({ identity, pendingSignup = false }
     const [showTerms, setShowTerms]     = useState(false);
     const [showPrivacy, setShowPrivacy] = useState(false);
 
-    const frontCameraRef  = useRef(null);
-    const frontGalleryRef = useRef(null);
     const backCameraRef   = useRef(null);
     const backGalleryRef  = useRef(null);
 
     useEffect(() => {
-        const payload = {
-            id_type: data.id_type,
-            verification_agreement: data.verification_agreement,
-        };
         try {
-            localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+            localStorage.setItem(DRAFT_KEY, JSON.stringify({ verification_agreement: data.verification_agreement }));
         } catch (_) {}
-    }, [data.id_type, data.verification_agreement]);
+    }, [data.verification_agreement]);
 
     useEffect(() => {
         return () => {
-            if (frontPreview && frontPreview.startsWith('blob:')) URL.revokeObjectURL(frontPreview);
-            if (backPreview  && backPreview.startsWith('blob:'))  URL.revokeObjectURL(backPreview);
+            if (backPreview && backPreview.startsWith('blob:')) URL.revokeObjectURL(backPreview);
         };
-    }, [frontPreview, backPreview]);
+    }, [backPreview]);
 
-    const handleFrontSelected = useCallback((file) => {
-        if (!file) return;
-        setData('id_front', file);
-        if (frontPreview && frontPreview.startsWith('blob:')) URL.revokeObjectURL(frontPreview);
-        setFrontPreview(URL.createObjectURL(file));
-    }, [frontPreview, setData]);
+    // Only a verified ID can be submitted; any other result clears the photo
+    const handleVerified = useCallback((result, file) => {
+        setScanResult(result);
+        setData('id_front', result?.status === 'verified' ? file : null);
+    }, [setData]);
+
+    const idVerified = scanResult?.status === 'verified' && !!data.id_front;
 
     const handleBackSelected = useCallback((file) => {
         if (!file) return;
@@ -79,6 +70,12 @@ export default function IdentityVerification({ identity, pendingSignup = false }
         setBackPreview(URL.createObjectURL(file));
     }, [backPreview, setData]);
 
+    const removeBack = () => {
+        setData('id_back', null);
+        if (backPreview && backPreview.startsWith('blob:')) URL.revokeObjectURL(backPreview);
+        setBackPreview(null);
+    };
+
     const openChooser  = (target) => setChoiceTarget(target);
     const closeChooser = () => setChoiceTarget(null);
 
@@ -86,10 +83,6 @@ export default function IdentityVerification({ identity, pendingSignup = false }
         const target = choiceTarget;
         closeChooser();
         setTimeout(() => {
-            if (target === 'front') {
-                if (isMobile()) frontCameraRef.current?.click();
-                else setCameraTarget('front');
-            }
             if (target === 'back') {
                 if (isMobile()) backCameraRef.current?.click();
                 else setCameraTarget('back');
@@ -101,13 +94,13 @@ export default function IdentityVerification({ identity, pendingSignup = false }
         const target = choiceTarget;
         closeChooser();
         setTimeout(() => {
-            if (target === 'front') frontGalleryRef.current?.click();
-            if (target === 'back')  backGalleryRef.current?.click();
+            if (target === 'back') backGalleryRef.current?.click();
         }, 60);
     };
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        if (!idVerified) return;
         post('/identity-verification', {
             forceFormData: true,
             onSuccess: () => {
@@ -139,7 +132,7 @@ export default function IdentityVerification({ identity, pendingSignup = false }
 
             {choiceTarget && (
                 <UploadChoiceModal
-                    title={choiceTarget === 'front' ? 'Upload ID (Front)' : 'Upload ID (Back / Selfie)'}
+                    title="Upload ID (Back / Selfie)"
                     onCamera={runCamera}
                     onGallery={runGallery}
                     onClose={closeChooser}
@@ -151,8 +144,7 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                     onCapture={(file) => {
                         const target = cameraTarget;
                         setCameraTarget(null);
-                        if (target === 'front') handleFrontSelected(file);
-                        if (target === 'back')  handleBackSelected(file);
+                        if (target === 'back') handleBackSelected(file);
                     }}
                     onClose={() => setCameraTarget(null)}
                 />
@@ -253,64 +245,36 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                             {errors.id_type && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.id_type}</p>}
                         </div>
 
-                        {/* ID FRONT */}
+                        {/* ID FRONT — scanned and checked on the spot */}
                         <div className="identity-form-group">
-                            <label>Upload Valid ID (Front Only or Front & Back) *</label>
-                            <button
-                                type="button"
-                                className="upload-box"
-                                onClick={() => openChooser('front')}
-                            >
-                                {frontPreview ? (
-                                    <img src={frontPreview} alt="ID front preview" className="upload-preview-img" />
-                                ) : (
-                                    <>
-                                        <i className="bi bi-cloud-arrow-up"></i>
-                                        <strong>{data.id_front ? data.id_front.name : 'Click to upload ID front'}</strong>
-                                        <span>PNG, JPG, JPEG up to 10MB</span>
-                                    </>
-                                )}
-                            </button>
-
-                            <input
-                                ref={frontCameraRef}
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                hidden
-                                onChange={(e) => handleFrontSelected(e.target.files?.[0])}
-                            />
-                            <input
-                                ref={frontGalleryRef}
-                                type="file"
-                                accept=".png,.jpg,.jpeg,image/*"
-                                hidden
-                                onChange={(e) => handleFrontSelected(e.target.files?.[0])}
-                            />
-
-                            {data.id_front && (
-                                <p className="upload-filename">
-                                    <i className="bi bi-check-circle-fill"></i> {data.id_front.name}
+                            <label>Scan Your Valid ID (Front) *</label>
+                            <PhilippineIdScanner idType={data.id_type} onVerified={handleVerified} />
+                            {scanResult && !idVerified && (
+                                <p style={{ fontSize: 12.5, color: '#e11d48', marginTop: 8 }}>
+                                    Your ID must be verified before you can continue. Retake the photo, or choose a different ID.
                                 </p>
                             )}
                             {errors.id_front && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.id_front}</p>}
                         </div>
 
-                        {/* ID BACK */}
+                        {/* SELFIE WITH ID (optional, kept for admins) */}
                         <div className="identity-form-group">
-                            <label>Upload a Selfie with the ID *</label>
+                            <label>
+                                Upload a Selfie with the ID{' '}
+                                <span style={{ fontWeight: 500, color: '#7187A5', fontSize: 14 }}>(Optional)</span>
+                            </label>
                             <button
                                 type="button"
                                 className="upload-box"
                                 onClick={() => openChooser('back')}
                             >
                                 {backPreview ? (
-                                    <img src={backPreview} alt="ID back preview" className="upload-preview-img" />
+                                    <img src={backPreview} alt="Selfie with ID preview" className="upload-preview-img" />
                                 ) : (
                                     <>
-                                        <i className="bi bi-cloud-arrow-up"></i>
-                                        <strong>{data.id_back ? data.id_back.name : 'Click to upload ID back or selfie'}</strong>
-                                        <span>PNG, JPG, JPEG up to 10MB (Optional)</span>
+                                        <i className="bi bi-person-bounding-box"></i>
+                                        <strong>Take or upload a selfie holding your ID</strong>
+                                        <span>Helps us confirm the ID is yours. PNG, JPG, JPEG up to 10MB</span>
                                     </>
                                 )}
                             </button>
@@ -321,19 +285,27 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                                 accept="image/*"
                                 capture="user"
                                 hidden
-                                onChange={(e) => handleBackSelected(e.target.files?.[0])}
+                                onChange={(e) => { handleBackSelected(e.target.files?.[0]); e.target.value = ''; }}
                             />
                             <input
                                 ref={backGalleryRef}
                                 type="file"
                                 accept=".png,.jpg,.jpeg,image/*"
                                 hidden
-                                onChange={(e) => handleBackSelected(e.target.files?.[0])}
+                                onChange={(e) => { handleBackSelected(e.target.files?.[0]); e.target.value = ''; }}
                             />
 
                             {data.id_back && (
-                                <p className="upload-filename">
-                                    <i className="bi bi-check-circle-fill"></i> {data.id_back.name}
+                                <p className="upload-filename" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <i className="bi bi-check-circle-fill"></i> Selfie added
+                                    <button
+                                        type="button"
+                                        className="link-button"
+                                        onClick={removeBack}
+                                        style={{ marginLeft: 'auto', color: '#e11d48' }}
+                                    >
+                                        Remove
+                                    </button>
                                 </p>
                             )}
                             {errors.id_back && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.id_back}</p>}
@@ -343,9 +315,10 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                         <div className="security-notice">
                             <i className="bi bi-exclamation-circle"></i>
                             <p>
-                                Your documents are encrypted and securely stored.
-                                We only use them for identity verification and
-                                never share your information with third parties.
+                                Your ID is read on your own device. Once it is verified,
+                                we keep only your encrypted ID number, not the ID photo.
+                                If you add a selfie, it is kept securely so our staff can
+                                confirm the ID is yours. We never share either with third parties.
                             </p>
                         </div>
 
@@ -400,8 +373,12 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                             <button
                                 type="submit"
                                 className="submit-finish-btn"
-                                disabled={processing}
-                                style={{ opacity: processing ? 0.7 : 1, cursor: processing ? 'wait' : 'pointer' }}
+                                disabled={processing || !idVerified}
+                                title={idVerified ? undefined : 'Scan and verify your ID first'}
+                                style={{
+                                    opacity: processing || !idVerified ? 0.55 : 1,
+                                    cursor: processing ? 'wait' : idVerified ? 'pointer' : 'not-allowed',
+                                }}
                             >
                                 {processing
                                     ? (pendingSignup ? 'Creating your account...' : 'Uploading...')

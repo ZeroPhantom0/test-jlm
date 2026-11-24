@@ -401,7 +401,7 @@ class BalanceReminderService
 
     private function invoicesFor(Reservation $reservation)
     {
-        return Invoice::query()->where('description', 'like', '%' . $reservation->reference_no . '%');
+        return Invoice::query()->forRef($reservation->reference_no);
     }
 
     private function outstandingInvoices(Reservation $reservation): Collection

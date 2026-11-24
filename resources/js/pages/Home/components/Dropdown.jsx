@@ -1,5 +1,5 @@
-// resources/js/pages/Dashboard/components/Dropdown.jsx
-// One dropdown for the whole dashboard (hero search + room filters), so it
+// resources/js/pages/Home/components/Dropdown.jsx
+// One dropdown for the whole Home page (hero search + room filters), so it
 // looks the same in every browser instead of the native <select> popup.
 //   ≥640px  → menu anchored under the trigger (flips up when there's no room)
 //   <640px  → bottom sheet with large touch targets

@@ -4,6 +4,7 @@ import { Head, Link, useForm, router } from '@inertiajs/react';
 import PrivacyModal from './Modals/PrivacyModal';
 import TermsModal from './Modals/TermsModal';
 import { LIMITS } from "../../utils/inputLimits";
+import { onlyPhone } from '../../utils/numericInput';
 
 export default function Signup() {
     const [showPw, setShowPw]           = useState(false);
@@ -248,7 +249,8 @@ export default function Signup() {
                                         name="phone"
                                         placeholder="+63 912 345 6789"
                                         maxLength={LIMITS.PHONE} value={data.phone}
-                                        onChange={(e) => setData('phone', e.target.value)}
+                                        inputMode="tel"
+                                        onChange={(e) => setData('phone', onlyPhone(e.target.value))}
                                         onBlur={() => handleBlur('phone')}
                                         autoComplete="tel"
                                         aria-invalid={!!(touched.phone && (clientErrors.phone || errors.phone))}

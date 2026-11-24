@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/RoomFilters.jsx
+// resources/js/pages/Home/components/RoomFilters.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LIMITS } from "../../../utils/inputLimits";

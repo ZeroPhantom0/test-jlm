@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../../components/Modal';
 import { LIMITS } from "../../utils/inputLimits";
 import { scanReceipt } from "../../utils/receiptOcr";
+import OccupantsList from "../../components/OccupantsList";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -12,27 +13,46 @@ const csrf = () =>
 const formatMoney = (n) =>
     '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const computeEstimate = (room) => {
+const EXTRA_PAX_FEE = 150; // per person beyond the room's beds, per night
+
+const computeEstimate = (room, extraPax = 0) => {
     if (!room || !room.daily_rent || !room.tenant_check_out) return null;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Same count the server bills: today → check-out, at least 1 night.
+    // Compared as whole UTC days so the timezone can't shift it by one.
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const [y, m, d] = String(room.tenant_check_out).slice(0, 10).split("-").map(Number);
+    if (!y || !m || !d) return null;
+    const checkOut = Date.UTC(y, m - 1, d);
 
-    const checkOut = new Date(room.tenant_check_out);
-    checkOut.setHours(0, 0, 0, 0);
-
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const days = Math.max(0, Math.round((checkOut - today) / msPerDay));
-
-    if (days <= 0) return null;
+    const days = Math.max(1, Math.round((checkOut - today) / 86400000));
 
     return {
         days,
-        rate: room.daily_rent,
-        total: days * room.daily_rent,
+        rate: room.daily_rent + extraPax * EXTRA_PAX_FEE,
+        total: days * (room.daily_rent + extraPax * EXTRA_PAX_FEE),
         checkOut: room.tenant_check_out,
     };
 };
+
+const EMPTY_FORM = {
+    requested_room:  '',
+    room_bed_id:     '',
+    reason:          '',
+    num_occupants:   1,
+    companion_names: [],
+};
+
+const isBarkadaRoom = (room) => room?.room_type === 'Barkada Room';
+
+// Barkada: default to a full room → one name field per companion
+const formForRoom = (room) => ({
+    ...EMPTY_FORM,
+    requested_room: room ? String(room.id) : '',
+    num_occupants: isBarkadaRoom(room) ? room.total_beds : 1,
+    companion_names: isBarkadaRoom(room) ? Array(Math.max(0, room.total_beds - 1)).fill('') : [],
+});
 
 export default function RoomChangeModals() {
     const [showSubmit, setShowSubmit]     = useState(false);
@@ -59,11 +79,8 @@ export default function RoomChangeModals() {
     useEffect(() => { savingRef.current = saving; }, [saving]);
 
     // Form state for submit
-    const [form, setForm] = useState({
-        requested_room: '',
-        room_bed_id:    '',
-        reason:         '',
-    });
+    const [form, setForm] = useState(EMPTY_FORM);
+    const [tenantName, setTenantName] = useState('');
 
     // ============================================================
     // LIVE DATA — read once, then listen for polling/Echo updates
@@ -75,6 +92,8 @@ export default function RoomChangeModals() {
         if (el.dataset.currentRoom !== undefined) {
             setCurrentRoom(el.dataset.currentRoom || '');
         }
+
+        setTenantName(el.dataset.tenantName || '');
 
         if (el.dataset.availableRooms) {
             try {
@@ -132,7 +151,7 @@ export default function RoomChangeModals() {
     useEffect(() => {
         const handler = (e) => {
             if (e.target.closest('#open-new-room-change')) {
-                setForm({ requested_room: '', room_bed_id: '', reason: '' });
+                setForm(EMPTY_FORM);
                 setSelectedRoomData(null);
                 setReceipt(null);
                 setReferenceNo('');
@@ -168,7 +187,7 @@ export default function RoomChangeModals() {
         return () => document.removeEventListener('click', handler);
     }, [requestsData]);
 
-    // Deep link from the dashboard room browser: ?request_room=<id> opens the
+    // Deep link from the Home room browser: ?request_room=<id> opens the
     // request form with that room picked. Only when this page shows the
     // "new request" button (i.e. the tenant is allowed to request a change).
     const deepLinkHandled = useRef(false);
@@ -185,7 +204,7 @@ export default function RoomChangeModals() {
 
         if (!document.getElementById('open-new-room-change')) return;
         const room = availableRooms.find((r) => String(r.id) === String(wanted));
-        setForm({ requested_room: room ? String(room.id) : '', room_bed_id: '', reason: '' });
+        setForm(formForRoom(room));
         setSelectedRoomData(room || null);
         setReceipt(null);
         setReferenceNo('');
@@ -200,15 +219,35 @@ export default function RoomChangeModals() {
     // ============================================================
     const handleRoomSelect = (e) => {
         const roomId = e.target.value;
-        updateField('requested_room', roomId);
-
-        // Reset bed selection
-        updateField('room_bed_id', '');
-
-        // Find the room data to get bed slots
         const room = availableRooms.find(r => r.id.toString() === roomId.toString());
+
+        // New room → fresh bed / group fields, keep the reason
+        setForm((f) => ({ ...formForRoom(room), requested_room: roomId, reason: f.reason }));
         setSelectedRoomData(room || null);
     };
+
+    const isBarkadaTarget = isBarkadaRoom(selectedRoomData);
+    const maxPax = (selectedRoomData?.total_beds || 0) + 2; // + up to 2 extra mattresses
+    const extraPax = isBarkadaTarget ? Math.max(0, (form.num_occupants || 0) - selectedRoomData.total_beds) : 0;
+
+    const handleOccupantsChange = (e) => {
+        const digits = e.target.value.replace(/\D/g, '');
+        const val = digits === '' ? '' : Math.min(Number(digits), maxPax);
+        const companionCount = Math.max(0, (Number(val) || 1) - 1);
+        setForm((f) => {
+            const names = [...f.companion_names];
+            while (names.length < companionCount) names.push('');
+            names.length = companionCount;
+            return { ...f, num_occupants: val, companion_names: names };
+        });
+    };
+
+    const handleCompanionNameChange = (index, value) =>
+        setForm((f) => {
+            const names = [...f.companion_names];
+            names[index] = value;
+            return { ...f, companion_names: names };
+        });
 
     // ============================================================
     // OCR Receipt Upload
@@ -243,6 +282,18 @@ export default function RoomChangeModals() {
             return;
         }
 
+        if (isBarkadaTarget) {
+            const pax = Number(form.num_occupants) || 0;
+            if (pax < 1 || pax > maxPax) {
+                alert(`Number of occupants must be between 1 and ${maxPax}.`);
+                return;
+            }
+            if (form.companion_names.some((n) => !n.trim())) {
+                alert('Please fill in all companion names.');
+                return;
+            }
+        }
+
         // Check if bed selection is required
         if (selectedRoomData?.bed_slots?.length > 0 && !form.room_bed_id) {
             alert('Please select a bed slot for this room.');
@@ -268,6 +319,10 @@ export default function RoomChangeModals() {
             const formData = new FormData();
             formData.append('requested_room', form.requested_room);
             if (form.room_bed_id) formData.append('room_bed_id', form.room_bed_id);
+            if (isBarkadaTarget) {
+                formData.append('num_occupants', String(form.num_occupants));
+                form.companion_names.forEach((n) => formData.append('companion_names[]', n.trim()));
+            }
             formData.append('reason', form.reason);
             formData.append('reference_no', referenceNo);
             if (receipt) formData.append('receipt', receipt);
@@ -333,7 +388,7 @@ export default function RoomChangeModals() {
     };
 
     // ── Live billing estimate for the selected room ──
-    const estimate = computeEstimate(selectedRoomData);
+    const estimate = computeEstimate(selectedRoomData, extraPax);
 
     return (
         <>
@@ -359,7 +414,7 @@ export default function RoomChangeModals() {
 
                             <div className="bg-blue-50 rounded-lg p-3 flex gap-2.5 text-[13px] text-blue-600 leading-snug">
                                 <i className="fa-regular fa-circle-info mt-0.5"></i>
-                                <span>Request a room change by selecting from the currently available units.</span>
+                                <span>Pick the room you want to move to. Bedspace: choose a bed. Barkada room: list who's moving in with you.</span>
                             </div>
 
                             <div>
@@ -438,6 +493,77 @@ export default function RoomChangeModals() {
                                 </div>
                             )}
 
+                            {/* BARKADA ROOM: the group moving in (no bed picking) */}
+                            {isBarkadaTarget && (
+                                <div className="bg-[#f0f7ff] border border-blue-100 rounded-xl p-4">
+                                    <div className="flex items-center gap-2 text-[13px] font-bold text-blue-800 mb-1">
+                                        <i className="fa-solid fa-users"></i>
+                                        Barkada Room
+                                    </div>
+                                    <p className="text-[11.5px] text-blue-700/80 mb-3">
+                                        You book the whole room for your group. Good for {selectedRoomData.total_beds}; up to 2 extra mattresses at ₱150.00 / person / night.
+                                    </p>
+
+                                    <div className="grid grid-cols-3 gap-3 mb-4">
+                                        <div>
+                                            <label htmlFor="rc-occupants" className="block text-[12px] font-semibold text-slate-700 mb-1">
+                                                No. of Occupants <span className="text-rose-500">*</span>
+                                            </label>
+                                            <input
+                                                id="rc-occupants"
+                                                type="text"
+                                                inputMode="numeric"
+                                                maxLength={2}
+                                                value={form.num_occupants}
+                                                onChange={handleOccupantsChange}
+                                                className="w-full bg-white border border-blue-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:border-blue-400"
+                                            />
+                                        </div>
+                                        <div>
+                                            <span className="block text-[12px] font-semibold text-slate-700 mb-1">Fixed Beds</span>
+                                            <div className="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-[13px] text-slate-600">
+                                                {Math.min(form.num_occupants || 0, selectedRoomData.total_beds)}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <span className="block text-[12px] font-semibold text-slate-700 mb-1">Extra Mattresses</span>
+                                            <div className="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-[13px] text-slate-600">
+                                                {extraPax}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="text-[13px] font-bold text-slate-800 mb-2">List of Occupant Names:</div>
+
+                                    <div className="mb-3">
+                                        <label className="block text-[12px] font-semibold text-slate-600 mb-1">Lead Guest:</label>
+                                        <input
+                                            type="text"
+                                            readOnly
+                                            value={tenantName}
+                                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[13px] text-slate-500 cursor-not-allowed"
+                                        />
+                                    </div>
+
+                                    {form.companion_names.map((name, idx) => (
+                                        <div key={idx} className="mb-3 last:mb-0">
+                                            <label htmlFor={`rc-companion-${idx}`} className="block text-[12px] font-semibold text-slate-600 mb-1">
+                                                Companion {idx + 1} <span className="text-rose-500">*</span>
+                                            </label>
+                                            <input
+                                                id={`rc-companion-${idx}`}
+                                                type="text"
+                                                placeholder="Enter companion full name"
+                                                maxLength={LIMITS.NAME}
+                                                value={name}
+                                                onChange={(e) => handleCompanionNameChange(idx, e.target.value)}
+                                                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:border-blue-400"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
                                     Reason <span className="text-rose-500">*</span>
@@ -458,11 +584,24 @@ export default function RoomChangeModals() {
                                         Summary of Charges
                                     </div>
 
-                                    <div className="flex justify-between text-[12px] text-slate-700 mb-2">
-                                        <span>Room Rate</span>
-                                        <strong>{formatMoney(estimate.rate)} / day</strong>
-                                    </div>
-                                    
+                                    {extraPax > 0 ? (
+                                        <>
+                                            <div className="flex justify-between text-[12px] text-slate-700 mb-2">
+                                                <span>Room Rate (good for {selectedRoomData.total_beds})</span>
+                                                <strong>{formatMoney(selectedRoomData.daily_rent)} / day</strong>
+                                            </div>
+                                            <div className="flex justify-between text-[12px] text-slate-700 mb-2">
+                                                <span>Extra pax: {extraPax} × {formatMoney(EXTRA_PAX_FEE)}</span>
+                                                <strong>{formatMoney(extraPax * EXTRA_PAX_FEE)} / day</strong>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div className="flex justify-between text-[12px] text-slate-700 mb-2">
+                                            <span>Room Rate</span>
+                                            <strong>{formatMoney(estimate.rate)} / day</strong>
+                                        </div>
+                                    )}
+
                                     <div className="flex justify-between text-[12px] text-slate-700 mb-2">
                                         <span>
                                             {formatMoney(estimate.rate)} × {estimate.days} day{estimate.days === 1 ? '' : 's'}
@@ -647,6 +786,8 @@ export default function RoomChangeModals() {
                                 <div className="text-[13px] font-semibold text-slate-800">{request.availability}</div>
                             </div>
                         </div>
+
+                        <OccupantsList occupants={request.occupants} />
 
                         {/* Your Reason */}
                         <div>

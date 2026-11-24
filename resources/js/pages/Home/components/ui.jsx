@@ -1,5 +1,5 @@
-// resources/js/pages/Dashboard/components/ui.jsx
-// Shared building blocks for the tenant dashboard.
+// resources/js/pages/Home/components/ui.jsx
+// Shared building blocks for the tenant Home page.
 import React, { useEffect, useState } from "react";
 import { useCountUp, useInView } from "../../../utils/motion";
 
@@ -155,7 +155,7 @@ export function useMinuteTick() {
     }, []);
 }
 
-/** 360° virtual tour link (public tour viewer, returns to the dashboard). */
+/** 360° virtual tour link (public tour viewer, returns to Home). */
 export function tourHref(tourId) {
     const from = window.location.pathname + window.location.search;
     return `/tour/${tourId}?from=${encodeURIComponent(from)}`;

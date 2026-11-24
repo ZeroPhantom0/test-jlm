@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import CameraCaptureModal from '../../components/CameraCaptureModal';
 import { LIMITS } from "../../utils/inputLimits";
+import { onlyPhone } from '../../utils/numericInput';
 
 const DRAFT_KEY = 'jlm_onboarding_personal_draft';
 
@@ -273,7 +274,8 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                         name="contact_number"
                                         placeholder="+63 912 345 6789"
                                         maxLength={LIMITS.PHONE} value={data.contact_number}
-                                        onChange={(e) => setData('contact_number', e.target.value)}
+                                        inputMode="tel"
+                                        onChange={(e) => setData('contact_number', onlyPhone(e.target.value))}
                                     />
                                 </div>
                                 {errors.contact_number && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.contact_number}</p>}
@@ -322,7 +324,8 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                             name="emergency_number"
                                             placeholder="+63 998 765 4321"
                                             maxLength={LIMITS.PHONE} value={data.emergency_number}
-                                            onChange={(e) => setData('emergency_number', e.target.value)}
+                                            inputMode="tel"
+                                            onChange={(e) => setData('emergency_number', onlyPhone(e.target.value))}
                                         />
                                     </div>
                                     {errors.emergency_number && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.emergency_number}</p>}

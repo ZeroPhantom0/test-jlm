@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Modal from '../../components/Modal';
 import { LIMITS } from "../../utils/inputLimits";
+import { onlySignedDecimal } from '../../utils/numericInput';
 
 const csrf = () => 
     document.querySelector('#admin-scenes-modals')?.dataset?.csrf || 
@@ -203,20 +204,26 @@ export default function ScenesModals() {
                                 <div>
                                     <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Default Yaw</label>
                                     <input
-                                        type="number"
-                                        step="any"
-                                        min={-360} max={360} value={form.default_yaw}
-                                        onChange={(e) => setForm(f => ({...f, default_yaw: e.target.value}))}
+                                        type="text"
+                                        inputMode="decimal"
+                                        maxLength={8} value={form.default_yaw ?? ''}
+                                        onChange={(e) => {
+                                            const v = onlySignedDecimal(e.target.value);
+                                            if (Math.abs(Number(v) || 0) <= 360) setForm(f => ({...f, default_yaw: v}));
+                                        }}
                                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-slate-400"
                                     />
                                 </div>
                                 <div>
                                     <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Default Pitch</label>
                                     <input
-                                        type="number"
-                                        step="any"
-                                        min={-90} max={90} value={form.default_pitch}
-                                        onChange={(e) => setForm(f => ({...f, default_pitch: e.target.value}))}
+                                        type="text"
+                                        inputMode="decimal"
+                                        maxLength={7} value={form.default_pitch ?? ''}
+                                        onChange={(e) => {
+                                            const v = onlySignedDecimal(e.target.value);
+                                            if (Math.abs(Number(v) || 0) <= 90) setForm(f => ({...f, default_pitch: v}));
+                                        }}
                                         className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-slate-400"
                                     />
                                 </div>

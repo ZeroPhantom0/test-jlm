@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/RoomBrowser.jsx
+// resources/js/pages/Home/components/RoomBrowser.jsx
 // Browse rooms: [For You] [All Rooms (N)] tabs, sticky filters,
 // grid/list, load more, skeletons, empty state. Data comes from useRoomCatalog.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";

@@ -1,4 +1,4 @@
-// resources/js/pages/Dashboard/components/ComfortCategories.jsx
+// resources/js/pages/Home/components/ComfortCategories.jsx
 // "Choose your kind of comfort" — one card per room type with live
 // available / listed counts. Picking one filters the room browser.
 import React from "react";

@@ -1,10 +1,10 @@
-// resources/js/pages/Dashboard/hooks/useRoomCatalog.js
-// Room listings for the dashboard: filters (kept in the URL), paging,
+// resources/js/pages/Home/hooks/useRoomCatalog.js
+// Room listings for the Home page: filters (kept in the URL), paging,
 // lazy loading, and live availability diffs over Pusher.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "../components/Toast";
 
-const ENDPOINT = "/tenants/dashboard/rooms";
+const ENDPOINT = "/tenants/home/rooms";
 export const PER_PAGE = 12;
 export const DEFAULT_FILTERS = { search: "", min_price: null, max_price: null, type: [], floor: null, sort: "recommended", availability: null };
 
