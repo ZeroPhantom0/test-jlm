@@ -205,6 +205,14 @@ import AdminSidebar from "./components/AdminSidebar";
                 ch.listen(".rooms.updated", handler);
                 return () => ch.stopListening(".rooms.updated", handler);
             },
+            // Messages sent to this user (also reaches tenants with no Tenant row yet)
+            userMessages: (handler) => {
+                const uid = window.__appConfig?.userId;
+                if (!uid) return () => {};
+                const ch = window.Echo.private(`user.${uid}.messages`);
+                ch.listen(".message.sent", handler);
+                return () => ch.stopListening(".message.sent", handler);
+            },
             // This tenant's own record / profile changed (e.g. admin edited the stay)
             self: (handler) => {
                 const uid = window.__appConfig?.userId;

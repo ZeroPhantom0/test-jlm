@@ -87,7 +87,7 @@
 
         <main class="flex-1">
             @if (session('error'))
-                <div class="mx-4 md:mx-auto md:max-w-6xl md:px-8 mt-4"><div class="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800" role="alert">
+                <div class="w-full max-w-[1440px] mx-auto px-4 md:px-6 xl:px-8 mt-4"><div class="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800" role="alert">
                     <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
                     <span>{{ session('error') }}</span>
                 </div></div>

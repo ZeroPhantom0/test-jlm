@@ -2,11 +2,11 @@
 @section('title', 'Messages')
 
 @section('content')
-    <div class="p-4 md:p-8 max-w-5xl mx-auto" id="messages-root">
+    <div class="w-full px-4 md:px-6 xl:px-8 py-5 md:py-8 max-w-[1440px] mx-auto" id="messages-root">
 
         {{-- HEADER --}}
-        <div class="flex justify-between items-start mb-4">
-            <div>
+        <div class="flex flex-wrap justify-between items-start gap-3 mb-4">
+            <div class="min-w-0">
                 <div class="flex items-center gap-2.5 text-xl font-bold text-slate-900">
                     <i class="fa-regular fa-comment-dots text-emerald-500 text-lg"></i>
                     <span>Messages</span>
@@ -14,14 +14,14 @@
                 <p class="text-[13px] text-slate-500 mt-1">Communicate with building management</p>
             </div>
             <button id="new-message-btn"
-                class="bg-[#041d40] hover:bg-[#0d2a52] text-white px-4 py-2.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-2">
+                class="bg-[#041d40] hover:bg-[#0d2a52] text-white px-4 py-2.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-2 shrink-0">
                 <i class="fa-solid fa-pen"></i> New Message
             </button>
         </div>
 
         {{-- LIST VIEW --}}
         <div id="messages-list-view">
-            <div class="flex justify-between items-center text-[13px] mb-4">
+            <div class="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-[13px] mb-4">
                 <span class="text-slate-500" id="showingCountText">Showing {{ $total }} of {{ $total }}
                     conversation(s)</span>
                 <span class="{{ $unreadCount > 0 ? 'text-[#e06800] font-bold' : 'text-slate-400' }}" id="unreadCountText">
@@ -30,7 +30,7 @@
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-                <div class="px-4 pt-4 flex items-center gap-2">
+                <div class="px-4 pt-4 flex items-center gap-2 overflow-x-auto">
                     <button class="tab-btn active" data-tab="all">All Messages</button>
                     <button class="tab-btn" data-tab="unread">Unread</button>
                     <button class="tab-btn" data-tab="read">Read</button>
@@ -49,7 +49,7 @@
                             $latest = $c->latestMessage;
                             $unread = $c->messages()->whereNull('read_at')->where('sender_role', 'admin')->count();
                         @endphp
-                        <div class="conversation-item conv-row p-5 border-b border-slate-100 last:border-0 flex gap-4 cursor-pointer hover:bg-slate-50 transition {{ $unread > 0 ? 'bg-amber-50/40' : 'bg-white' }}"
+                        <div class="conversation-item conv-row p-4 sm:p-5 border-b border-slate-100 last:border-0 flex gap-3 sm:gap-4 cursor-pointer hover:bg-slate-50 transition {{ $unread > 0 ? 'bg-amber-50/40' : 'bg-white' }}"
                             data-conv-id="{{ $c->id }}" data-unread="{{ $unread > 0 ? 'true' : 'false' }}"
                             data-subject="{{ strtolower($c->subject) }}">
                             <div
@@ -57,10 +57,10 @@
                                 <i class="fa-regular fa-envelope"></i>
                             </div>
                             <div class="flex-1 min-w-0">
-                                <div class="flex justify-between items-baseline mb-1.5">
-                                    <span class="text-sm font-bold text-slate-900">{{ $c->subject }}</span>
+                                <div class="flex justify-between items-baseline gap-3 mb-1.5">
+                                    <span class="text-sm font-bold text-slate-900 truncate min-w-0">{{ $c->subject }}</span>
                                     <span
-                                        class="text-xs text-slate-400">{{ $c->last_message_at?->format('M d') ?? '' }}</span>
+                                        class="text-xs text-slate-400 shrink-0">{{ $c->last_message_at?->format('M d') ?? '' }}</span>
                                 </div>
                                 <div class="text-[13px] text-slate-600 leading-relaxed mb-2 line-clamp-2">
                                     {{ $latest?->body ?: ($latest?->attachments ? '📎 Attachment' : 'No messages yet.') }}
@@ -69,7 +69,7 @@
                                     <span class="text-xs text-slate-400">Building Management</span>
                                     @if ($unread > 0)
                                         <span
-                                            class="bg-[#e06800] text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{{ $unread }}
+                                            class="badge-unread bg-[#e06800] text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">{{ $unread }}
                                             new</span>
                                     @endif
                                 </div>
@@ -102,7 +102,7 @@
                             class="fa-solid fa-arrow-left"></i></button>
                     <h4 class="text-base font-bold text-slate-900">New Message</h4>
                 </div>
-                <form id="new-message-form" class="p-6 flex flex-col gap-5">
+                <form id="new-message-form" class="p-4 sm:p-6 flex flex-col gap-5">
                     <div class="flex flex-col gap-2">
                         <label class="text-[13px] font-semibold text-slate-700">To</label>
                         <div class="bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-[13px] text-slate-600">
@@ -125,7 +125,7 @@
                     {{-- Attachment previews --}}
                     <div id="tenant-new-attachments-preview" class="flex flex-wrap gap-2 hidden"></div>
 
-                    <div class="flex justify-between items-center pt-2">
+                    <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
                         <div class="flex items-center gap-2">
                             <button type="button" id="tenant-new-attach-btn"
                                 class="text-slate-600 text-sm font-semibold px-3 py-2.5 border border-slate-200 rounded-lg hover:bg-slate-50 inline-flex items-center gap-2">
@@ -148,44 +148,44 @@
         {{-- THREAD VIEW --}}
         <div id="messages-thread-view" class="hidden">
             <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-100 flex items-start gap-3">
+                <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-start gap-3">
                     <button id="thread-back-btn" class="text-slate-700 text-base mt-1"><i
                             class="fa-solid fa-arrow-left"></i></button>
                     <div class="flex flex-col flex-1 min-w-0">
                         <span class="text-base font-bold text-slate-900">Building Management</span>
-                        <span class="text-[12px] text-slate-400 mt-0.5" id="threadSubject">—</span>
+                        <span class="text-[12px] text-slate-400 mt-0.5 break-words" id="threadSubject">—</span>
                         <span class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
                             <i class="fa-regular fa-clock"></i>
                             <span id="threadCountText">0 message(s)</span>
                         </span>
                     </div>
-                    <button id="delete-conversation-btn"
-                        class="text-rose-500 hover:text-rose-700 text-[12px] font-semibold inline-flex items-center gap-1.5">
-                        <i class="fa-regular fa-trash-can"></i> Delete Conversation
+                    <button id="delete-conversation-btn" aria-label="Delete conversation" title="Delete conversation"
+                        class="text-rose-500 hover:text-rose-700 text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 p-1">
+                        <i class="fa-regular fa-trash-can"></i> <span class="hidden sm:inline">Delete Conversation</span>
                     </button>
                 </div>
 
-                <div class="px-5 py-6 flex flex-col gap-4 min-h-[220px] max-h-[500px] overflow-y-auto"
+                <div class="px-4 sm:px-5 py-5 sm:py-6 flex flex-col gap-4 min-h-[220px] max-h-[55vh] sm:max-h-[500px] overflow-y-auto"
                     id="threadMessagesContainer"></div>
 
-                <div class="px-5 pb-6 pt-2 border-t border-slate-100">
+                <div class="px-4 sm:px-5 pb-4 sm:pb-6 pt-3 border-t border-slate-100">
                     <!-- Reply attachment previews -->
                     <div id="tenant-reply-attachments-preview" class="flex flex-wrap gap-2 mb-3 hidden"></div>
 
-                    <div class="flex items-end gap-3">
-                        <div class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+                    <div class="flex items-end gap-2 sm:gap-3">
+                        <div class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 sm:px-4 py-3">
                             <textarea maxlength="{{ \App\Support\InputRules::MESSAGE_BODY }}" id="reply-textarea" placeholder="Type your reply..."
                                 class="w-full border-none bg-transparent outline-none text-[13px] resize-none h-12 text-slate-900"></textarea>
                         </div>
                         <button type="button" id="tenant-reply-attach-btn"
-                            class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 py-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2">
+                            aria-label="Attach files" class="shrink-0 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 px-3.5 sm:px-4 py-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2">
                             <i class="fa-solid fa-paperclip"></i>
                         </button>
                         <input type="file" id="tenant-reply-files" multiple hidden
                             accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar">
-                        <button id="reply-send-btn"
-                            class="bg-[#041d40] text-white px-6 py-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-                            <i class="fa-regular fa-paper-plane"></i> <span id="reply-send-label">Send</span>
+                        <button id="reply-send-btn" aria-label="Send reply"
+                            class="shrink-0 bg-[#041d40] text-white px-4 sm:px-6 py-4 rounded-xl text-[14px] font-semibold inline-flex items-center gap-2 disabled:opacity-50">
+                            <i class="fa-regular fa-paper-plane"></i> <span id="reply-send-label" class="hidden sm:inline">Send</span>
                         </button>
                     </div>
                 </div>
@@ -1000,6 +1000,8 @@
             // REAL-TIME UNREAD COUNTER UPDATE FUNCTION
             // ============================================================
             function updateTenantGlobalUnreadCount() {
+                // Navbar Messages badge follows right away (read / new message)
+                window.dispatchEvent(new Event('sidebar:refresh'));
                 const unreadRows = document.querySelectorAll('.conversation-item[data-unread="true"]');
                 let totalUnread = 0;
 

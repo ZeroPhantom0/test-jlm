@@ -46,7 +46,13 @@ class SidebarState
         $tenant     = Tenant::where('user_id', $user->id)->first();
         $isApproved = Tenant::isApproved($user->id);
 
+        // Profile shown in the navbar (same rules as layouts/tenant.blade.php)
+        $pic = $user->personalInformation?->profile_picture ?? $user->profile_picture;
+
         return [
+            'userName'       => $user->personalInformation?->full_name ?? ($user->name ?? 'Tenant'),
+            'userEmail'      => $user->email ?? '',
+            'avatar'         => $pic ? (str_starts_with($pic, 'http') ? $pic : asset('storage/' . $pic)) : null,
             'isTenant'       => $isApproved,
             // Services nav is hidden while there's a remaining balance in Billing
             'servicesLocked' => $isApproved && Tenant::hasUnsettledBalance($user->id),

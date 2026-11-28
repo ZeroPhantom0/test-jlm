@@ -119,6 +119,10 @@ class StayExtensionController extends Controller
             // from before the extension.
             $invoice = $this->createExtensionInvoice($stayExtensionRequest, $stayExtensionRequest->tenant?->approvedReservation);
 
+            // The fee the tenant paid upfront is verified in Billing too (same
+            // as Billing's "Verify"), so Billing doesn't keep asking for it.
+            $confirmedIds = BillingService::confirmPendingInvoices($stayExtensionRequest->reference_no, $request->user()->id);
+
             $reservation = ServiceRequestApproval::applyStayExtension(
                 $stayExtensionRequest,
                 $request->user()->id,
@@ -130,6 +134,7 @@ class StayExtensionController extends Controller
             if ($invoice && $invoice->wasRecentlyCreated) {
                 event(new InvoiceUpdated('created', $invoice->id));
             }
+            BillingService::broadcastInvoiceChange('verified', $confirmedIds);
             event(new ReservationUpdated('updated', $reservation?->id));
             event(new ServiceRequestUpdated('stay_extension', 'approved', $stayExtensionRequest->id));
 

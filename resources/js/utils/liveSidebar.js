@@ -54,7 +54,7 @@ export default function useLiveSidebar(url, initial, subscribe) {
         }
 
         // Local actions on this page (Pay Now, reserve, cancel…)
-        const local = ["billing:refresh", "reservation:refresh", "reservation:submitted"];
+        const local = ["billing:refresh", "reservation:refresh", "reservation:submitted", "sidebar:refresh", "maintenance:refresh", "room-change:refresh", "stay-extension:refresh"];
         local.forEach((e) => window.addEventListener(e, onEvent));
 
         // Socket reconnected, or tab back in view while the socket is down
@@ -63,7 +63,14 @@ export default function useLiveSidebar(url, initial, subscribe) {
         document.addEventListener("echo:connected", onReconnect);
         document.addEventListener("visibilitychange", onVisible);
 
+        // Fallback while the socket is down (no Pusher / blocked network):
+        // poll so badges and nav state still catch up within ~20s.
+        const poll = setInterval(() => {
+            if (document.visibilityState === "visible" && window.__liveAvailable !== true) refresh();
+        }, 20000);
+
         return () => {
+            clearInterval(poll);
             clearTimeout(timer);
             unsubs.forEach((u) => typeof u === "function" && u());
             local.forEach((e) => window.removeEventListener(e, onEvent));

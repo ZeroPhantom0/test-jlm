@@ -40,7 +40,7 @@
     {{-- React mount point for History modals --}}
     <div id="tenant-history-modals" data-user-name="{{ auth()->user()?->name }}" data-items='@json($itemsMap)'></div>
 
-    <div class="p-4 md:p-8 max-w-6xl mx-auto">
+    <div class="w-full px-4 md:px-6 xl:px-8 py-5 md:py-8 max-w-[1440px] mx-auto">
 
         {{-- Page header with Back button --}}
         <div class="flex items-center justify-between gap-3 mb-6">
@@ -54,8 +54,8 @@
         </div>
 
         {{-- Summary cards --}}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div class="bg-[#022567] text-white rounded-xl p-5 flex items-center gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-6">
+            <div class="bg-[#022567] text-white rounded-xl p-4 sm:p-5 flex items-center gap-4 sm:col-span-2 lg:col-span-1">
                 <div class="text-3xl font-light">₱</div>
                 <div class="flex-1 flex justify-between items-baseline">
                     <div>
@@ -69,8 +69,8 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-white rounded-xl p-5 border border-slate-100 flex items-center gap-4">
-                <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center">
+            <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-100 flex items-center gap-4">
+                <div class="w-10 h-10 shrink-0 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center">
                     <i class="fa-regular fa-calendar-check"></i>
                 </div>
                 <div class="flex-1 flex justify-between items-center">
@@ -81,8 +81,8 @@
                     <div class="text-2xl font-extrabold">{{ $metrics['past_reservations'] }}</div>
                 </div>
             </div>
-            <div class="bg-white rounded-xl p-5 border border-slate-100 flex items-center gap-4">
-                <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-500 flex items-center justify-center">
+            <div class="bg-white rounded-xl p-4 sm:p-5 border border-slate-100 flex items-center gap-4">
+                <div class="w-10 h-10 shrink-0 rounded-lg bg-emerald-50 text-emerald-500 flex items-center justify-center">
                     <i class="fa-regular fa-circle-check"></i>
                 </div>
                 <div class="flex-1 flex justify-between items-center">
@@ -127,7 +127,7 @@
         </div>
 
         {{-- List meta --}}
-        <div class="flex justify-between items-center mb-4">
+        <div class="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-4">
             <div id="history-records-count" class="text-[13px] text-slate-500">
                 Showing {{ count($historyItems) }} of {{ count($historyItems) }} total records
             </div>
@@ -154,16 +154,16 @@
 
                     {{-- Header (clickable) --}}
                     <div
-                        class="history-item-header px-5 py-[18px] flex justify-between items-start gap-3 cursor-pointer hover:bg-slate-50/60 transition">
-                        <div class="flex gap-3.5 items-start">
+                        class="history-item-header px-4 sm:px-5 py-4 sm:py-[18px] flex justify-between items-start gap-3 cursor-pointer hover:bg-slate-50/60 transition">
+                        <div class="flex gap-3 sm:gap-3.5 items-start min-w-0 flex-1">
                             <div
                                 class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 {{ $iconColorClass }}">
                                 <i class="{{ $item['icon'] }} text-[15px]"></i>
                             </div>
-                            <div class="flex flex-col gap-1">
-                                <div class="text-sm font-bold text-slate-900">{{ $item['title'] }}</div>
-                                <div class="text-[13px] text-slate-500">{{ $item['desc'] }}</div>
-                                <div class="flex items-center gap-1.5 text-[11.5px] text-slate-400 mt-0.5">
+                            <div class="flex flex-col gap-1 min-w-0">
+                                <div class="text-sm font-bold text-slate-900 break-words">{{ $item['title'] }}</div>
+                                <div class="text-[13px] text-slate-500 break-words">{{ $item['desc'] }}</div>
+                                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-slate-400 mt-0.5">
                                     <i class="fa-regular fa-clock"></i>
                                     <span>{{ $item['date'] }}</span>
                                     @if (!empty($item['amount']))
@@ -172,9 +172,9 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="flex items-center gap-3 flex-shrink-0">
+                        <div class="flex flex-col-reverse sm:flex-row items-end sm:items-center gap-2 sm:gap-3 flex-shrink-0">
                             <span
-                                class="px-3 py-1 rounded-full text-xs font-semibold {{ $badgeClass }} inline-flex items-center gap-1.5">
+                                class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap {{ $badgeClass }} inline-flex items-center gap-1.5">
                                 <i class="{{ $badgeIcon }}"></i>
                                 {{ ucfirst($item['status']) }}
                             </span>
@@ -191,7 +191,7 @@
                                 <div class="flex flex-col gap-1">
                                     <span
                                         class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{{ $d[0] }}</span>
-                                    <span class="text-[13px] font-semibold text-slate-800">{{ $d[1] }}</span>
+                                    <span class="text-[13px] font-semibold text-slate-800 break-words">{{ $d[1] }}</span>
                                 </div>
                             @endforeach
                         </div>

@@ -10,7 +10,7 @@
     <div id="tenant-settings-accordions"></div>
     <div id="settings-modal-root"></div>
 
-    <div class="p-4 md:p-8 max-w-6xl mx-auto">
+    <div class="w-full px-4 md:px-6 xl:px-8 py-5 md:py-8 max-w-[1440px] mx-auto">
 
         {{-- Page header --}}
         <div class="flex items-center gap-4 mb-7">

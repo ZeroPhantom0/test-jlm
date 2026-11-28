@@ -551,6 +551,7 @@ class TenantHistoryController extends Controller
                         ['Unit Requested',   $r->desired_room],
                         ['Room Type',        $r->room_bed_id ? 'Bed ' . $r->room_bed_id : 'Solo Room'],
                         ['Deposit Amount',   '₱' . number_format((float) $r->reservation_fee, 2)],
+                        ['Total Paid',       '₱' . number_format($r->amountPaid(), 2) . (($r->status === 'Approved' || $r->status === 'Expired') && $r->balanceDue() <= 0.005 ? ' (fully paid)' : '')],
                         ['Reservation Date', $r->check_in?->format('M d, Y') ?? '—'],
                         ['Request Date',     $r->created_at?->format('M d, Y') ?? '—'],
                         ['Status',           strtoupper($r->status)],

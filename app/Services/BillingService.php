@@ -268,6 +268,53 @@ class BillingService
             ->get();
     }
 
+    /**
+     * Verify the submitted (Pending) payment(s) on the invoices of a
+     * reservation / room change / stay extension, the same way Billing's
+     * "Verify" does: a remaining-balance payment moves into amount_paid, then
+     * the status follows the money (Paid / Partial / Unpaid).
+     *
+     * Used when the request is approved from its own page, so Billing never
+     * keeps showing "Verify" for something that is already approved.
+     * Must run inside the caller's DB transaction.
+     *
+     * @return int[] ids of the invoices that changed
+     */
+    public static function confirmPendingInvoices(?string $ref, ?int $adminId): array
+    {
+        $ids = [];
+
+        foreach (self::invoicesForRef($ref, ['Pending']) as $inv) {
+            $inv = Invoice::whereKey($inv->id)->lockForUpdate()->first();
+            if (! $inv || $inv->status !== 'Pending') {
+                continue;
+            }
+
+            $total = (float) $inv->total_amount;
+            $paid  = min($total, (float) $inv->amount_paid + (float) $inv->pending_amount);
+
+            [$status, $balance] = match (true) {
+                $paid <= 0              => ['Unpaid', $total],
+                $paid + 0.005 >= $total => ['Paid', 0.0],
+                default                 => ['Partial', round($total - $paid, 2)],
+            };
+
+            $inv->update([
+                'amount_paid'    => $paid,
+                'pending_amount' => 0,
+                'balance'        => $balance,
+                'status'         => $status,
+                'date_paid'      => $status !== 'Unpaid' ? ($inv->date_paid ?? now()->toDateString()) : null,
+                'verified_by'    => $status !== 'Unpaid' ? $adminId : null,
+                'verified_at'    => $status !== 'Unpaid' ? now() : null,
+            ]);
+
+            $ids[] = $inv->id;
+        }
+
+        return $ids;
+    }
+
     public static function voidServiceRequestInvoices(?string $ref): array
     {
         $invoices = self::invoicesForRef($ref, ['Pending', 'Unpaid']);

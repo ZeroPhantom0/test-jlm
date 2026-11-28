@@ -39,6 +39,10 @@ const subscribeTenant = (handler) => {
     const unsubs = [c.reservations(handler), c.billing(handler), c.services(handler)];
     const tenantId = window.__appConfig?.tenantId;
     if (tenantId) unsubs.push(c.messages(tenantId, handler));
+    // Per-user channels: messages for tenants with no Tenant row yet, and the
+    // admin approving / editing this account (role, Services, name, photo)
+    if (c.userMessages) unsubs.push(c.userMessages(handler));
+    if (c.self) unsubs.push(c.self(handler));
     return unsubs;
 };
 
@@ -86,10 +90,10 @@ const iconBtn =
 
 export default function TenantNavbar({
     active: activeProp = "home",
-    userName = "Tenant",
+    userName: userNameProp = "Tenant",
     userRole = "Tenant",
-    userEmail = "",
-    avatar = null,
+    userEmail: userEmailProp = "",
+    avatar: avatarProp = null,
     isTenant: isTenantProp = false,
     servicesLocked: servicesLockedProp = false,
     badges: initialBadges = {},
@@ -98,9 +102,13 @@ export default function TenantNavbar({
     // unread / pending badges update without a reload.
     const live = useLiveSidebar(
         "/tenants/sidebar/state",
-        { isTenant: isTenantProp, servicesLocked: servicesLockedProp, badges: initialBadges },
+        { isTenant: isTenantProp, servicesLocked: servicesLockedProp, badges: initialBadges, userName: userNameProp, userEmail: userEmailProp, avatar: avatarProp },
         subscribeTenant,
     );
+    // Profile follows live too (name / photo changed in Settings or by the admin)
+    const userName = live.userName || userNameProp;
+    const userEmail = live.userEmail ?? userEmailProp;
+    const avatar = live.avatar !== undefined ? live.avatar : avatarProp;
     const isTenant = live.isTenant;
     const servicesLocked = live.servicesLocked;
     const badges = live.badges || {};

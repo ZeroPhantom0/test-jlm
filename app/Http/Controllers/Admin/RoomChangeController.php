@@ -137,12 +137,17 @@ class RoomChangeController extends Controller
                 return response()->json(['message' => 'Invalid room change request. Tenant or room missing.'], 422);
             }
 
-            // The tenant normally paid the fee upfront when submitting; that
-            // invoice is verified in Billing. Only bill here when none exists
-            // (e.g. a request the admin created).
-            $invoice = BillingService::invoicesForRef($roomChange->reference_no)->isEmpty()
-                ? $this->createBillingForNewRoom($roomChange, $result['newRoom'], $result['checkOut'])
-                : null;
+            // The tenant normally paid the fee upfront when submitting: approving
+            // here verifies that payment in Billing too (same as Billing's
+            // "Verify"). Only bill here when no invoice exists (e.g. a request
+            // the admin created).
+            $confirmedIds = [];
+            if (BillingService::invoicesForRef($roomChange->reference_no)->isEmpty()) {
+                $invoice = $this->createBillingForNewRoom($roomChange, $result['newRoom'], $result['checkOut']);
+            } else {
+                $invoice = null;
+                $confirmedIds = BillingService::confirmPendingInvoices($roomChange->reference_no, $request->user()->id);
+            }
 
             DB::commit();
         } catch (\Throwable $e) {
@@ -156,6 +161,7 @@ class RoomChangeController extends Controller
         if ($invoice) {
             event(new InvoiceUpdated('created', $invoice->id));
         }
+        BillingService::broadcastInvoiceChange('verified', $confirmedIds);
         event(new ReservationUpdated('updated', null));
         event(new ServiceRequestUpdated('room_change', 'approved', $roomChange->id));
 

@@ -138,8 +138,10 @@ class TenantReservationController extends Controller
                         'nights'        => $r->stay_duration,
                         'paymentOption' => $r->payment_option,
                         'total'         => number_format((float) $r->total_charges, 2),
-                        'paid'          => number_format((float) $r->reservation_fee, 2),
-                        'remaining'     => number_format((float) $r->remaining, 2),
+                        // Everything paid so far (a balance paid later in Billing counts)
+                        'paid'          => number_format($r->amountPaid(), 2),
+                        'upfront'       => number_format((float) $r->reservation_fee, 2),
+                        'remaining'     => number_format($r->balanceDue(), 2),
                         'submitted'     => $r->created_at?->format('M j, Y') ?? '—',
                         'note'          => $r->admin_notes,
                     ],

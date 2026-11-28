@@ -120,7 +120,7 @@
                                                 data-res-id="{{ $r->id }}"></i>
                                         @endif
                                         <i title="View" class="fa-regular fa-eye action-icon icon-view"
-                                            data-res-key="{{ $r->reference_no }}"></i>
+                                            data-res-key="{{ $r->reference_no }}" data-res-id="{{ $r->id }}"></i>
                                     </div>
                                 </td>
                             </tr>
@@ -263,7 +263,7 @@
                                                 <i title="Approve" class="fa-regular fa-circle-check action-icon action-icon--success icon-approve" data-res-id="${r.id}"></i>
                                                 <i title="Reject" class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject" data-res-id="${r.id}"></i>
                                             ` : ''}
-                                            <i title="View" class="fa-regular fa-eye action-icon icon-view" data-res-key="${r.reference_no}"></i>
+                                            <i title="View" class="fa-regular fa-eye action-icon icon-view" data-res-key="${r.reference_no}" data-res-id="${r.id}"></i>
                                         </div>
                                     </td>
                                 </tr>

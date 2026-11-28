@@ -30,7 +30,7 @@
         };
     @endphp
 
-    <div class="p-4 md:p-8 max-w-6xl mx-auto" data-live-page data-live-region="main" data-live-listen="tenant.services:.maintenance.updated tenant.reservations:.reservation.updated" data-live-refresh-on="maintenance:refresh">
+    <div class="w-full px-4 md:px-6 xl:px-8 py-5 md:py-8 max-w-[1440px] mx-auto" data-live-page data-live-region="main" data-live-listen="tenant.services:.maintenance.updated tenant.reservations:.reservation.updated" data-live-refresh-on="maintenance:refresh">
         <div class="flex items-center gap-4 mb-6">
             <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg shrink-0">
                 <i class="fa-solid fa-wrench"></i>

@@ -110,6 +110,35 @@ class Reservation extends Model
         return '₱' . number_format((float) $this->remaining, 2);
     }
 
+    /**
+     * What the tenant has paid on this booking so far, not just the upfront
+     * fee. After a 50% down payment, the remaining balance paid later
+     * through Billing counts too, so a fully paid stay reads 100%.
+     */
+    public function amountPaid(): float
+    {
+        $total = (float) $this->total_charges;
+        $paid  = max((float) $this->reservation_fee, $total - (float) $this->remaining);
+
+        // Billing is the record of the money: a Paid invoice means fully paid
+        $invoices = Invoice::query()->forRef((string) $this->reference_no)
+            ->whereIn('status', ['Paid', 'Partial'])
+            ->get(['status', 'amount_paid']);
+        if ($invoices->contains('status', 'Paid')) {
+            $paid = $total;
+        } elseif ($invoices->isNotEmpty()) {
+            $paid = max($paid, (float) $invoices->max('amount_paid'));
+        }
+
+        return round(min($total, max(0, $paid)), 2);
+    }
+
+    /** What is still owed (total − amountPaid()). */
+    public function balanceDue(): float
+    {
+        return round(max(0, (float) $this->total_charges - $this->amountPaid()), 2);
+    }
+
     public function getFormattedFeeAttribute(): string
     {
         return '₱' . number_format((float) $this->reservation_fee, 0);
@@ -383,7 +412,9 @@ class Reservation extends Model
             'requestDetails'  => $this->request_details ?? '',
             'totalCharges'    => $this->formatted_total_charges,
             'paymentOption'   => $this->payment_option,
-            'remaining'       => $this->formatted_remaining,
+            // What is really paid / owed (counts balance payments made in Billing)
+            'amountPaid'      => '₱' . number_format($this->amountPaid(), 2),
+            'remaining'       => '₱' . number_format($this->balanceDue(), 2),
             'paymentMethod'   => $this->payment_method,
             'fee'             => $this->formatted_fee,
             'hasCompanion'    => $this->has_companion,

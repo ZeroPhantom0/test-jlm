@@ -488,22 +488,13 @@ class ReservationController extends Controller
 
     private function settleReservationInvoice(Reservation $reservation, Tenant $tenant): ?Invoice
     {
-        $totalCharges = (float) $reservation->total_charges;
-        $paidAmount   = (float) $reservation->reservation_fee;
-        $remaining    = max(0, $totalCharges - $paidAmount);
-
-        [$status, $balance] = match (true) {
-            $paidAmount <= 0                       => ['Unpaid',  $totalCharges],
-            $paidAmount + 0.005 >= $totalCharges   => ['Paid',    0.0],
-            default                                => ['Partial', $remaining],
-        };
-
         $alreadyPaid = Invoice::query()
             ->forRef($reservation->reference_no)
             ->where('status', 'Paid')
             ->exists();
 
         if ($alreadyPaid) {
+            $reservation->update(['remaining' => 0]);
             return null;
         }
 
@@ -511,6 +502,23 @@ class ReservationController extends Controller
             ->forRef($reservation->reference_no)
             ->latest()
             ->first();
+
+        $totalCharges = (float) $reservation->total_charges;
+        // Approving here verifies what the tenant already sent (the same as
+        // Billing's "Verify"), including a later remaining-balance payment that
+        // is still waiting in pending_amount.
+        $sentOnInvoice = $invoice ? (float) $invoice->amount_paid + (float) $invoice->pending_amount : 0.0;
+        $paidAmount    = min($totalCharges, max((float) $reservation->reservation_fee, $sentOnInvoice));
+        $remaining     = max(0, round($totalCharges - $paidAmount, 2));
+
+        [$status, $balance] = match (true) {
+            $paidAmount <= 0                       => ['Unpaid',  $totalCharges],
+            $paidAmount + 0.005 >= $totalCharges   => ['Paid',    0.0],
+            default                                => ['Partial', $remaining],
+        };
+
+        // The reservation shows what is still owed (tenant + admin modals)
+        $reservation->update(['remaining' => $balance]);
 
         $dueDate = $this->computeDueDate(
             $reservation->check_in,
@@ -539,8 +547,8 @@ class ReservationController extends Controller
                 'payment_method' => $reservation->payment_method ?? 'Not Set',
                 'status'         => $status,
                 'date_paid'      => $status !== 'Unpaid' ? now()->toDateString() : null,
-                'verified_by'    => $status === 'Paid' ? Auth::id() : null,
-                'verified_at'    => $status === 'Paid' ? now() : null,
+                'verified_by'    => $status !== 'Unpaid' ? Auth::id() : null,
+                'verified_at'    => $status !== 'Unpaid' ? now() : null,
             ]);
 
             return $invoice;
@@ -548,18 +556,20 @@ class ReservationController extends Controller
 
         $invoice->update([
             'tenant_id'    => $tenant->id, // Ensure it links properly on updates too
-            'total_amount' => $totalCharges,
-            'amount_paid'  => $paidAmount,
-            'balance'      => $balance,
-            'status'       => $status,
-            'due_date'     => $dueDate->toDateString(),
-            'date_paid'    => $status !== 'Unpaid'
+            'total_amount'   => $totalCharges,
+            'amount_paid'    => $paidAmount,
+            'pending_amount' => 0,
+            'balance'        => $balance,
+            'status'         => $status,
+            'due_date'       => $invoice->due_date?->toDateString() ?? $dueDate->toDateString(),
+            'date_paid'      => $status !== 'Unpaid'
                 ? ($invoice->date_paid ?? now()->toDateString())
                 : null,
-            'verified_by'  => $status === 'Paid'
+            // Verified like Billing's "Verify": Paid AND Partial payments
+            'verified_by'    => $status !== 'Unpaid'
                 ? ($invoice->verified_by ?? Auth::id())
                 : null,
-            'verified_at'  => $status === 'Paid'
+            'verified_at'    => $status !== 'Unpaid'
                 ? ($invoice->verified_at ?? now())
                 : null,
         ]);
@@ -577,9 +587,8 @@ class ReservationController extends Controller
         $deletedIds = [];
 
         foreach ($invoices as $inv) {
-            if ($inv->receipt_path && Storage::disk('public')->exists($inv->receipt_path)) {
-                Storage::disk('public')->delete($inv->receipt_path);
-            }
+            // Archived, never destroyed (same as rejecting from Billing)
+            \App\Services\BillingService::archiveReceipt($inv->receipt_path);
             $deletedIds[] = $inv->id;
             $inv->delete();
         }

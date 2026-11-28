@@ -284,7 +284,7 @@ class TenantHomeService
             $left = max(0, (float) $stay->remaining - $billed);
 
             if ($left > 0.005) {
-                $paid = (float) $stay->reservation_fee;
+                $paid = max((float) $stay->reservation_fee, (float) $stay->total_charges - (float) $stay->remaining);
                 $rows->push([
                     'key'     => 'rsv-balance-' . $stay->id,
                     'title'   => 'Reservation Down Payment',

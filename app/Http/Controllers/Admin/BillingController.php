@@ -723,6 +723,8 @@ class BillingController extends Controller
                     'proof_of_payment' => null,
                 ]);
                 $reservation->room?->syncStatus();
+                // Reservations pages (admin + tenant) drop it live
+                event(new \App\Events\ReservationUpdated('rejected', $reservation->id));
                 $invoices = Invoice::query()->forRef($reservation->reference_no)->whereIn('status', ['Unpaid', 'Partial', 'Pending'])->get();
                 foreach ($invoices as $inv) {
                     if ($inv->receipt_path) BillingService::archiveReceipt($inv->receipt_path);
@@ -899,6 +901,14 @@ class BillingController extends Controller
             return;
         }
 
+        // Only a booking still awaiting review is approved here. An Approved
+        // stay (remaining-balance payment) is already done; a Cancelled /
+        // Expired one must not come back to life.
+        if ($reservation->status !== 'Pending') {
+            event(new \App\Events\ReservationUpdated('updated', $reservation->id));
+            return;
+        }
+
         if (in_array($reservation->room?->room_type, ['Bedspace', 'Barkada Room'], true) && $reservation->room_bed_id) {
             $in  = $reservation->check_in;
             $out = $reservation->check_out;
@@ -921,7 +931,21 @@ class BillingController extends Controller
             ]);
         }
         $reservation->room?->syncStatus();
-        AuditLogger::log(['action' => 'APPROVE', 'module' => 'RESERVATIONS', 'description' => 'Reservation auto-approved', 'subject_type' => Reservation::class, 'subject_id' => $reservation->id]);
+        AuditLogger::log(['action' => 'APPROVE', 'module' => 'RESERVATIONS', 'description' => 'Reservation ' . $reservation->reference_no . ' auto-approved (payment verified in Billing)', 'subject_type' => Reservation::class, 'subject_id' => $reservation->id]);
+
+        // Same follow-ups as approving from the Reservations page. Both are
+        // delivered after the transaction commits.
+        event(new \App\Events\ReservationUpdated('approved', $reservation->id));
+        $email = $reservation->email ?? $reservation->user?->email;
+        if ($email) {
+            DB::afterCommit(function () use ($email, $reservation) {
+                try {
+                    Mail::to($email)->queue(new \App\Mail\ReservationApprovedMail($reservation->fresh()));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
+        }
     }
 
     /**

@@ -2,21 +2,21 @@
 @section('title', 'Reservations')
 
 @section('content')
-    <div class="p-4 md:p-8 max-w-6xl mx-auto">
+    <div class="w-full px-4 md:px-6 xl:px-8 py-5 md:py-8 max-w-[1440px] mx-auto">
 
         {{-- ============ BANNER ============ --}}
         <div class="flex items-start gap-4 mb-5">
-            <div class="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-500 flex items-center justify-center text-lg">
+            <div class="w-10 h-10 shrink-0 rounded-lg bg-emerald-100 text-emerald-500 flex items-center justify-center text-lg">
                 <i class="fa-regular fa-calendar-plus"></i>
             </div>
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
                 <h2 class="text-xl font-bold">Reserve a Room</h2>
                 <p class="text-[13px] text-slate-500">Browse available rooms and submit a reservation request</p>
             </div>
         </div>
 
         {{-- ============ HOW IT WORKS ============ --}}
-        <div class="bg-blue-50 rounded-xl px-5 py-4 flex items-start gap-3 mb-7">
+        <div class="bg-blue-50 rounded-xl px-4 sm:px-5 py-4 flex items-start gap-3 mb-6 md:mb-7">
             <i class="fa-solid fa-circle-info text-blue-500 mt-0.5"></i>
             <p class="text-[13px] text-blue-800 leading-relaxed">
                 <strong>How Reservations Work</strong><br>
@@ -27,7 +27,7 @@
 
         {{-- ============ MY RESERVATIONS ============ --}}
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm mb-8 overflow-hidden">
-            <div class="px-6 py-[18px] flex items-center gap-2.5 border-b border-slate-200">
+            <div class="px-4 sm:px-6 py-[18px] flex items-center gap-2.5 border-b border-slate-200">
                 <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
                     <i class="fa-regular fa-calendar-check text-emerald-500"></i>
                     My Reservations
@@ -84,7 +84,7 @@
                         <h3 class="text-[15px] font-bold text-slate-900 whitespace-nowrap">{{ $category }}</h3>
                         <div class="h-px flex-1 bg-slate-200"></div>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
                 @foreach ($groupRooms as $room)
                     @php
                         $roomData = [
@@ -149,9 +149,9 @@
                         </a>
 
                         <div class="p-4 flex flex-col gap-2.5 flex-1">
-                            <div class="flex justify-between items-center">
-                                <h4 class="text-[15px] font-bold">{{ $room['name'] }}</h4>
-                                <div class="text-sm font-extrabold text-emerald-500">
+                            <div class="flex justify-between items-start gap-3">
+                                <h4 class="text-[15px] font-bold min-w-0 break-words">{{ $room['name'] }}</h4>
+                                <div class="text-sm font-extrabold text-emerald-500 shrink-0">
                                     ₱{{ number_format($room['price'], 0) }}<span
                                         class="text-[11px] font-normal text-slate-500">/day</span>
                                 </div>
@@ -467,9 +467,9 @@
                         </span>
                     </a>
                     <div class="p-4 flex flex-col gap-2.5 flex-1">
-                        <div class="flex justify-between items-center">
-                            <h4 class="text-[15px] font-bold">${room.name}</h4>
-                            <div class="text-sm font-extrabold text-emerald-500">
+                        <div class="flex justify-between items-start gap-3">
+                            <h4 class="text-[15px] font-bold min-w-0 break-words">${room.name}</h4>
+                            <div class="text-sm font-extrabold text-emerald-500 shrink-0">
                                 ₱${Number(room.price).toLocaleString()}<span class="text-[11px] font-normal text-slate-500">/day</span>
                             </div>
                         </div>
@@ -521,7 +521,7 @@
                         <h3 class="text-[15px] font-bold text-slate-900 whitespace-nowrap">${cat}</h3>
                         <div class="h-px flex-1 bg-slate-200"></div>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
                         ${groups[cat].map(renderCard).join('')}
                     </div>
                 </div>
@@ -658,7 +658,10 @@
                               '<div class="h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
                                 '<div class="h-full rounded-full bg-emerald-500 transition-all" style="width:' + pct + '%"></div></div>'
                             : "") +
-                        '<dl class="mt-3">' + row("Total charges", d.total) + row("Paid upfront", d.paid) + '</dl>' +
+                        '<dl class="mt-3">' + row("Total charges", d.total) +
+                            // Down payment paid at booking, then everything paid so far
+                            (has(d.upfront) && num(d.upfront) !== paid ? row("Paid upfront", d.upfront) : "") +
+                            row("Total paid", d.paid) + '</dl>' +
                     '</div>' +
                     '<div class="flex items-center justify-between gap-3 px-4 py-3 ' + (owes ? "bg-orange-50" : "bg-emerald-50") + '">' +
                         '<span class="flex items-center gap-2 text-[13px] font-semibold ' + (owes ? "text-orange-800" : "text-emerald-800") + '">' +

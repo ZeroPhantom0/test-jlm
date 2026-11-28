@@ -7,6 +7,9 @@ const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
     document.querySelector('input[name="_token"]')?.value;
 
+// "₱0.00" (or empty) → nothing left to pay
+const isFullyPaid = (amount) => !(parseFloat(String(amount ?? "").replace(/[^0-9.]/g, "")) > 0.005);
+
 export default function ReservationsModals() {
     const [data, setData] = useState(null);
     const [adminNotes, setAdminNotes] = useState("");
@@ -115,6 +118,35 @@ export default function ReservationsModals() {
         return result;
     }, []);
 
+    // Fetch one reservation's modal data from the server (cache miss), then
+    // open it as details ("view"), or in the approve / reject dialog.
+    const loadReservation = useCallback(async (id, open = "view") => {
+        if (!id) return;
+        try {
+            const res = await fetch(`/admin/reservations/${id}`, {
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.data) throw new Error(json.message || "Could not load this reservation.");
+            const r = json.data;
+            setReservationsData((prev) => ({ ...prev, [r.key]: r }));
+            if (open === "approve") {
+                setActionTarget(r);
+                setShowApprove(true);
+            } else if (open === "reject") {
+                setActionTarget(r);
+                setRejectNotes("");
+                setShowReject(true);
+            } else {
+                setData(r);
+                setAdminNotes(r.adminNotes || "");
+            }
+        } catch (err) {
+            alert(err.message || "Could not load this reservation.");
+        }
+    }, []);
+
     // ============================================================
     // Event Delegation
     // ============================================================
@@ -128,6 +160,9 @@ export default function ReservationsModals() {
                 if (found) {
                     setData(found);
                     setAdminNotes(found.adminNotes || "");
+                } else {
+                    // Row newer than the cached data (live refresh race) → load it
+                    loadReservation(viewBtn.dataset.resId);
                 }
                 return;
             }
@@ -144,6 +179,8 @@ export default function ReservationsModals() {
                 if (found) {
                     setActionTarget(found);
                     setShowApprove(true);
+                } else {
+                    loadReservation(id, "approve");
                 }
                 return;
             }
@@ -161,6 +198,8 @@ export default function ReservationsModals() {
                     setActionTarget(found);
                     setRejectNotes("");
                     setShowReject(true);
+                } else {
+                    loadReservation(id, "reject");
                 }
                 return;
             }
@@ -168,7 +207,7 @@ export default function ReservationsModals() {
 
         document.addEventListener("click", handler);
         return () => document.removeEventListener("click", handler);
-    }, [reservationsData]);
+    }, [reservationsData, loadReservation]);
 
     const closeModal = () => {
         if (saving) return;
@@ -481,13 +520,21 @@ export default function ReservationsModals() {
                         </div>
                         <div className="bg-slate-50 rounded-xl p-3.5">
                             <div className="text-[11px] text-slate-500">
-                                Remaining
+                                Amount Paid
                             </div>
-                            <div className="text-base font-bold text-slate-900 mt-1">
-                                {data.remaining}
+                            <div className="text-base font-bold text-emerald-700 mt-1">
+                                {data.amountPaid ?? data.fee}
                             </div>
                         </div>
                         <div className="bg-slate-50 rounded-xl p-3.5">
+                            <div className="text-[11px] text-slate-500">
+                                Remaining
+                            </div>
+                            <div className={`text-base font-bold mt-1 ${isFullyPaid(data.remaining) ? "text-emerald-700" : "text-slate-900"}`}>
+                                {isFullyPaid(data.remaining) ? "Fully paid" : data.remaining}
+                            </div>
+                        </div>
+                        <div className="bg-slate-50 rounded-xl p-3.5 col-span-2">
                             <div className="text-[11px] text-slate-500">
                                 Payment Method
                             </div>

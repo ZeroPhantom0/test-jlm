@@ -18,7 +18,7 @@
 @endphp
 
 @if (empty($bills) && count($myReservations) === 0)
-    <div class="px-6 py-8 text-center text-[13px] text-slate-400">
+    <div class="px-4 sm:px-6 py-8 text-center text-[13px] text-slate-400">
         <i class="fa-regular fa-calendar-check text-3xl mb-2 block opacity-40"></i>
         No reservations yet. Pick a room below to get started.
     </div>
@@ -30,10 +30,10 @@
         $label = $bill['status'] === 'Pending' ? 'Verifying' : $bill['status'];
         [$cls, $icon] = $badge[$label] ?? $badge['Unpaid'];
     @endphp
-    <div class="px-6 py-4 flex items-center justify-between flex-wrap gap-4 border-b border-slate-200 last:border-b-0">
+    <div class="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 border-b border-slate-200 last:border-b-0">
         <div class="flex flex-col gap-1.5 min-w-0">
-            <div class="flex items-center gap-3 flex-wrap">
-                <h4 class="text-[14.5px] font-bold text-slate-900">{{ $bill['title'] }}</h4>
+            <div class="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+                <h4 class="text-[14.5px] font-bold text-slate-900 break-words min-w-0">{{ $bill['title'] }}</h4>
                 <span class="text-[11px] font-bold px-2.5 py-[3px] rounded-full inline-flex items-center gap-1 {{ $cls }}">
                     <i class="{{ $icon }}"></i> {{ $label === 'Verifying' ? 'Awaiting verification' : $label }}
                 </span>
@@ -48,7 +48,7 @@
                 @endif
             </div>
         </div>
-        <div class="flex flex-col items-end gap-2">
+        <div class="flex flex-row-reverse sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
             <div class="text-right leading-tight">
                 <div class="text-base font-extrabold text-emerald-600">₱{{ number_format($bill['balance'], 0) }}</div>
                 <div class="text-[11px] text-slate-500">{{ $label === 'Verifying' ? 'submitted' : 'balance' }}</div>
@@ -68,10 +68,10 @@
 {{-- ── Reservations awaiting review / current stays ── --}}
 @foreach ($myReservations as $res)
     @php [$cls, $icon] = $badge[$res['status']] ?? $badge['Pending']; @endphp
-    <div class="px-6 py-4 flex items-center justify-between flex-wrap gap-4 border-b border-slate-200 last:border-b-0">
+    <div class="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 border-b border-slate-200 last:border-b-0">
         <div class="flex flex-col gap-1.5 min-w-0">
-            <div class="flex items-center gap-3 flex-wrap">
-                <h4 class="text-[14.5px] font-bold text-slate-900">{{ $res['room'] }}</h4>
+            <div class="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+                <h4 class="text-[14.5px] font-bold text-slate-900 break-words min-w-0">{{ $res['room'] }}</h4>
                 <span class="text-[11px] font-bold px-2.5 py-[3px] rounded-full inline-flex items-center gap-1 {{ $cls }}">
                     <i class="{{ $icon }}"></i> {{ $res['status'] }}
                 </span>
@@ -91,21 +91,21 @@
                 </div>
             @endif
         </div>
-        <div class="flex flex-col items-end gap-2">
+        <div class="flex flex-row-reverse sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
             @if ($res['status'] === 'Pending')
                 <div class="text-right leading-tight">
                     <div class="text-base font-extrabold text-emerald-600">₱{{ $res['deposit'] }}</div>
                     <div class="text-[11px] text-slate-500">deposit</div>
                 </div>
             @endif
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 @if ($res['status'] === 'Pending')
                     <button type="button" class="cancel-reservation-btn {{ $btnOutline }}" data-res-key="{{ $res['key'] }}">
                         Cancel Reservation
                     </button>
                 @endif
                 <button type="button" class="open-booking-details-btn {{ $btnNavy }}"
-                    data-details="{{ json_encode($res['details'], JSON_HEX_APOS | JSON_HEX_QUOT) }}">
+                    data-details="{{ json_encode($res['details'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) }}">
                     View Details
                 </button>
             </div>

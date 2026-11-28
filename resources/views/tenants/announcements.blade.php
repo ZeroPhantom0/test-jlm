@@ -6,7 +6,7 @@
 {{-- React mount point for the House Rules modal (default static rules) --}}
 <div id="tenant-announcements-modals"></div>
 
-<div class="p-4 md:p-8 max-w-5xl mx-auto">
+<div class="w-full px-4 md:px-6 xl:px-8 py-5 md:py-8 max-w-[1440px] mx-auto">
 
     {{-- Banner --}}
     <div class="flex items-center justify-between gap-4 mb-6 flex-wrap">
@@ -45,7 +45,7 @@
 
     {{-- ============ OFFICIAL HOUSE RULES CARD (static) ============ --}}
     <div class="bg-amber-50 border border-amber-300 rounded-xl mb-8 overflow-hidden shadow-sm">
-        <div class="bg-amber-500 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="bg-amber-500 text-white px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 text-[13px] font-bold uppercase tracking-wider">
                 <i class="fa-solid fa-file-contract text-base"></i>
                 Official House Rules &amp; Contract
@@ -53,8 +53,8 @@
             <div class="text-[13px] opacity-90">Sep 28, 2026</div>
         </div>
 
-        <div class="p-5">
-            <h3 class="text-lg font-extrabold text-slate-900 mb-3">
+        <div class="p-4 sm:p-5">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mb-3">
                 JLM Cozy Cabin - House Rules &amp; Boarding Contract
             </h3>
             
@@ -150,7 +150,7 @@
             </span>` : '';
 
         return `
-            <div class="announcement-card bg-white border border-slate-200 border-l-[5px] ${borderClass} rounded-xl p-5"
+            <div class="announcement-card bg-white border border-slate-200 border-l-[5px] ${borderClass} rounded-xl p-4 sm:p-5"
                  data-priority="${priority}"
                  data-search="${escapeHtml((a.title + ' ' + a.content).toLowerCase())}">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
@@ -163,8 +163,8 @@
                     </div>
                     <span class="text-xs text-slate-400">${escapeHtml(a.created_at || '—')}</span>
                 </div>
-                <h3 class="card-title text-base font-bold text-slate-900 mb-2">${escapeHtml(a.title)}</h3>
-                <p class="card-desc text-[13px] text-slate-600 leading-relaxed mb-4">${escapeHtml(a.content)}</p>
+                <h3 class="card-title text-base font-bold text-slate-900 mb-2 break-words">${escapeHtml(a.title)}</h3>
+                <p class="card-desc text-[13px] text-slate-600 leading-relaxed mb-4 break-words whitespace-pre-line">${escapeHtml(a.content)}</p>
                 <div class="text-xs text-slate-400 flex items-center gap-1.5">
                     <i class="fa-regular fa-user"></i> Posted by ${escapeHtml(a.author)}
                 </div>
