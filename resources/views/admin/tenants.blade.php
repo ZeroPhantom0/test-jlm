@@ -109,9 +109,9 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="flex items-center justify-end gap-3.5 text-slate-400">
-                                        <i class="fa-regular fa-eye text-[14px] cursor-pointer hover:text-slate-900 transition-colors view-tenant-btn"></i>
-                                        <i class="fa-regular fa-trash-can text-[14px] cursor-pointer hover:text-rose-600 transition-colors delete-tenant-btn"></i>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <i title="View" class="fa-regular fa-eye action-icon view-tenant-btn"></i>
+                                        <i title="Delete" class="fa-regular fa-trash-can action-icon action-icon--danger delete-tenant-btn"></i>
                                     </div>
                                 </td>
                             </tr>

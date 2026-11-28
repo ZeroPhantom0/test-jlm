@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 
 const EVENT = "dash:toast";
 
-export function toast(text, { icon = "fa-solid fa-bolt text-[#E8710A]", tone = "default", duration = 5000 } = {}) {
+export function toast(text, { icon = "fa-solid fa-bolt text-[#FF8A1F]", tone = "default", duration = 5000 } = {}) {
     window.dispatchEvent(new CustomEvent(EVENT, { detail: { text, icon, tone, duration } }));
 }
 

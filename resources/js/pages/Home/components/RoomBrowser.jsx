@@ -58,7 +58,7 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
                         style={{ left: indicator.left, width: indicator.width }} />
                     {[["foryou", "For You"], ["all", `All Rooms (${data?.totalAvailable ?? 0})`]].map(([key, label]) => (
                         <button key={key} ref={tabRefs[key]} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-                            className={cx("relative z-10 h-10 px-4 rounded-lg text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]",
+                            className={cx("relative z-10 h-10 px-4 rounded-lg text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
                                 tab === key ? "text-slate-900" : "text-slate-500 hover:text-slate-700")}>
                             {label}
                         </button>
@@ -83,15 +83,15 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
                         </button>
                         {filterCount > 0 && (
                             <button type="button" onClick={clearFilters}
-                                className="h-11 md:h-9 px-2 text-[12.5px] font-bold text-[#BF5600] hover:text-[#934300] hover:underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]">
+                                className="h-11 md:h-9 px-2 text-[12.5px] font-bold text-[#E06800] hover:text-[#C25A00] hover:underline rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]">
                                 Clear filters
                             </button>
                         )}
                         <div className="ml-auto inline-flex rounded-xl border border-slate-200 bg-white p-0.5" role="group" aria-label="Layout">
                             {[["grid", "fa-solid fa-table-cells-large", "Grid view"], ["list", "fa-solid fa-list", "List view"]].map(([v, icon, label]) => (
                                 <button key={v} type="button" aria-pressed={view === v} aria-label={label} onClick={() => setView(v)}
-                                    className={cx("w-11 h-10 md:h-9 rounded-lg flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]",
-                                        view === v ? "bg-[#0F1A33] text-white" : "text-slate-500 hover:bg-slate-100")}>
+                                    className={cx("w-11 h-10 md:h-9 rounded-lg flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
+                                        view === v ? "bg-[#001d4c] text-white" : "text-slate-500 hover:bg-slate-100")}>
                                     <i className={cx(icon, "text-[13px]")} aria-hidden="true" />
                                 </button>
                             ))}

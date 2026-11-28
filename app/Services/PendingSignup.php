@@ -143,7 +143,7 @@ class PendingSignup
                     $moved[] = $front;
                 }
 
-                // Optional selfie with the ID: kept when given, for admins
+                // Selfie with the ID (required at submit): kept for admins
                 $back = $idBack ? $idBack->store('ids/' . $user->id, 'public') : null;
                 if ($back) $moved[] = $back;
 

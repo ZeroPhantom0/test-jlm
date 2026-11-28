@@ -11,11 +11,13 @@ use App\Models\Tenant;
 use App\Models\Reservation;
 use App\Models\Invoice;
 use App\Services\BillingService;
+use App\Services\GcashReceiptGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class TenantStayExtensionController extends Controller
 {
@@ -102,7 +104,7 @@ class TenantStayExtensionController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, GcashReceiptGuard $guard)
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
@@ -139,6 +141,9 @@ class TenantStayExtensionController extends Controller
             ], 422);
         }
 
+        // "1234 567-890123" → "1234567890123" before the rules run
+        InputRules::normalizeGcashReference($request, 'reference_no');
+
         $validated = $request->validate([
             'current_lease_end'   => ['required', 'date'],
             'requested_lease_end' => [
@@ -148,9 +153,9 @@ class TenantStayExtensionController extends Controller
                 'before:' . $currentCheckOut->copy()->addYears(2)->toDateString(),
             ],
             'reason'              => InputRules::text(InputRules::LONG_TEXT),
-            'reference_no'        => InputRules::reference(),
+            'reference_no'        => InputRules::gcashReference(),
             'receipt'             => InputRules::image(true),
-        ], [
+        ], InputRules::gcashReferenceMessages('reference_no') + [
             'requested_lease_end.after' =>
             'The requested lease end must be after your current check-out date ('
                 . $currentCheckOut->format('M j, Y') . ').',
@@ -173,6 +178,17 @@ class TenantStayExtensionController extends Controller
         // 2. Calculate the Bill (Nights x Rate)
         $ratePerDay = (float) ($tenant->rent_rate ?: ($tenant->room?->daily_rent ?? 0));
         $totalAmount = $extensionDays * $ratePerDay;
+
+        // GCash receipt: must be verified, show this exact amount, never used before
+        try {
+            $gcash = $guard->enforce($request->file('receipt'), (float) $totalAmount, [], $validated['reference_no']);
+        } catch (ValidationException $e) {
+            Storage::disk('public')->delete($receiptPath);
+            throw $e;
+        }
+        if (! empty($gcash['reference_number'])) {
+            $validated['reference_no'] = $gcash['reference_number'];
+        }
 
         DB::beginTransaction();
         try {
@@ -211,6 +227,8 @@ class TenantStayExtensionController extends Controller
                 'date_paid'      => now()->toDateString(),
             ]);
 
+            $guard->record($gcash, $user->id, $invoice->id, 'stay_extension', (float) $totalAmount);
+
             DB::commit();
 
             // Notify admin bell — new request
@@ -223,6 +241,10 @@ class TenantStayExtensionController extends Controller
                 'message' => 'Stay extension request submitted successfully.',
                 'data'    => $stayExtension,
             ]);
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            Storage::disk('public')->delete($receiptPath);
+            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             if (Storage::disk('public')->exists($receiptPath)) {
@@ -314,7 +336,10 @@ class TenantStayExtensionController extends Controller
             ]);
 
             // The unverified fee invoice is withdrawn with the request
-            return BillingService::voidServiceRequestInvoices($stayExtensionRequest->reference_no);
+            $ids = BillingService::voidServiceRequestInvoices($stayExtensionRequest->reference_no);
+            // ...and its GCash receipt may be used again
+            GcashReceiptGuard::release($ids);
+            return $ids;
         });
 
         // Notify admin bell — tenant cancelled stay extension

@@ -112,14 +112,14 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="flex items-center justify-end gap-3">
+                                    <div class="flex items-center justify-end gap-1">
                                         @if ($r->status === 'Pending')
-                                            <i class="fa-regular fa-circle-check text-emerald-500 icon-approve"
+                                            <i title="Approve" class="fa-regular fa-circle-check action-icon action-icon--success icon-approve"
                                                 data-res-id="{{ $r->id }}"></i>
-                                            <i class="fa-regular fa-circle-xmark text-rose-500 icon-reject"
+                                            <i title="Reject" class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject"
                                                 data-res-id="{{ $r->id }}"></i>
                                         @endif
-                                        <i class="fa-regular fa-eye text-slate-400 icon-view"
+                                        <i title="View" class="fa-regular fa-eye action-icon icon-view"
                                             data-res-key="{{ $r->reference_no }}"></i>
                                     </div>
                                 </td>
@@ -258,12 +258,12 @@
                                         </span>
                                     </td>
                                     <td class="py-3.5 px-4">
-                                        <div class="flex items-center justify-end gap-3">
+                                        <div class="flex items-center justify-end gap-1">
                                             ${r.status === 'Pending' ? `
-                                                <i class="fa-regular fa-circle-check text-emerald-500 icon-approve" data-res-id="${r.id}"></i>
-                                                <i class="fa-regular fa-circle-xmark text-rose-500 icon-reject" data-res-id="${r.id}"></i>
+                                                <i title="Approve" class="fa-regular fa-circle-check action-icon action-icon--success icon-approve" data-res-id="${r.id}"></i>
+                                                <i title="Reject" class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject" data-res-id="${r.id}"></i>
                                             ` : ''}
-                                            <i class="fa-regular fa-eye text-slate-400 icon-view" data-res-key="${r.reference_no}"></i>
+                                            <i title="View" class="fa-regular fa-eye action-icon icon-view" data-res-key="${r.reference_no}"></i>
                                         </div>
                                     </td>
                                 </tr>

@@ -11,9 +11,11 @@ use App\Models\Invoice;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\Tenant;
+use App\Services\GcashReceiptGuard;
 use App\Services\TenantHomeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -172,7 +174,7 @@ class TenantReservationController extends Controller
         return $checkIn->copy();
     }
 
-    public function store(Request $request)
+    public function store(Request $request, GcashReceiptGuard $guard)
     {
         session()->save();
 
@@ -196,6 +198,15 @@ class TenantReservationController extends Controller
 
         $mark('start');
 
+        // Pending reservations about to be replaced may hold this same GCash
+        // receipt (a resubmit), so their invoices do not count as "used".
+        $replacedInvoiceIds = Reservation::where('user_id', $user->id)->where('status', 'Pending')->get()
+            ->flatMap(fn ($r) => Invoice::forRef($r->reference_no)->whereIn('status', ['Pending', 'Unpaid', 'Partial'])->pluck('id'))
+            ->all();
+
+        // "1234 567-890123" → "1234567890123" before the rules run
+        InputRules::normalizeGcashReference($request, 'reference_no');
+
         $validated = $request->validate([
             'room_id'         => ['required', 'integer', 'exists:rooms,id'],
             'check_in_date'   => ['required', 'date', 'after_or_equal:today', 'before:+1 year'],
@@ -205,13 +216,13 @@ class TenantReservationController extends Controller
             'has_companion'   => ['nullable', 'boolean'],
             'notes'           => InputRules::text(InputRules::NOTES, false),
             'payment_option'  => ['required', 'in:half,full'],
-            'reference_no'    => InputRules::reference(),
+            'reference_no'    => InputRules::gcashReference($replacedInvoiceIds),
             'receipt'         => InputRules::image(true),
             'room_bed_id'     => InputRules::text(InputRules::ROOM_LABEL, false),
             'agreed_to_terms' => ['accepted'],
             'num_occupants'   => ['nullable', 'integer', 'min:1', 'max:' . InputRules::MAX_OCCUPANTS],
             'companion_names' => InputRules::text(InputRules::COMPANIONS, false),
-        ]);
+        ], InputRules::gcashReferenceMessages('reference_no'));
         $lap('validate', 'start');
 
         $inDate  = Carbon::parse($validated['check_in_date']  . ' ' . ($validated['check_in_time']  ?? '00:00'));
@@ -251,6 +262,11 @@ class TenantReservationController extends Controller
                 'message'    => 'This reservation was already submitted.',
                 'data'       => ['reference_no' => $recentDuplicate->reference_no],
             ], 200);
+        }
+        // ── GCash receipt: verified, shows this Ref No., never used before ──
+        $gcash = $guard->enforce($request->file('receipt'), null, $replacedInvoiceIds, $validated['reference_no']);
+        if (! empty($gcash['reference_number'])) {
+            $validated['reference_no'] = $gcash['reference_number'];
         }
         $lap('prechecks', 'validate');
 
@@ -294,7 +310,7 @@ class TenantReservationController extends Controller
             // ── DB transaction timing ──────────────────────────
             $mark('db_start');
 
-            [$reservation, $invoice] = DB::transaction(function () use ($validated, $user, $receiptPath) {
+            [$reservation, $invoice] = DB::transaction(function () use ($validated, $user, $receiptPath, $guard, $gcash) {
 
                 // Only rooms with a published tour can be booked
                 $room = Room::listed()
@@ -413,6 +429,9 @@ class TenantReservationController extends Controller
                     : $totalCharges;
                 $remaining = $totalCharges - $payNow;
 
+                // The receipt must show exactly what is due now
+                $guard->assertAmount($gcash, $payNow);
+
                 // A remaining balance (down payment) is due at check-in — the
                 // payment-policy deadline. Full payments keep the usual rule.
                 $dueDate = $remaining > 0.005
@@ -484,6 +503,8 @@ class TenantReservationController extends Controller
                     'date_paid'      => now()->toDateString(),
                 ]);
 
+                $guard->record($gcash, $user->id, $invoice->id, 'reservation', $payNow);
+
                 return [$reservation, $invoice];
             });
             $lap('db_transaction', 'db_start');
@@ -504,6 +525,12 @@ class TenantReservationController extends Controller
                 'message' => 'Reservation submitted. Awaiting admin approval.',
                 'data'    => ['reference_no' => $reservation->reference_no],
             ])->header('Connection', 'close');
+        } catch (ValidationException $e) {
+            // Receipt amount / reuse check failed: answer 422 on "receipt"
+            if (Storage::disk('public')->exists($receiptPath)) {
+                Storage::disk('public')->delete($receiptPath);
+            }
+            throw $e;
         } catch (\RuntimeException $e) {
             if (Storage::disk('public')->exists($receiptPath)) {
                 Storage::disk('public')->delete($receiptPath);
@@ -571,6 +598,8 @@ class TenantReservationController extends Controller
                         'receipt_path' => null,
                         'date_paid'    => null,
                     ]);
+                // Withdrawn: the tenant may use that GCash receipt again
+                GcashReceiptGuard::release($affectedInvoiceIds);
             }
         });
 
@@ -603,13 +632,20 @@ class TenantReservationController extends Controller
         ]);
     }
 
-    public function parseReceipt(Request $request)
+    /** Inline receipt check (same as TenantHomeController::parseReceipt). */
+    public function parseReceipt(Request $request, GcashReceiptGuard $guard)
     {
-        $request->validate(['receipt' => InputRules::image(true)]);
+        InputRules::normalizeGcashReference($request, 'reference_number');
+        $validated = $request->validate([
+            'receipt'          => InputRules::image(true),
+            'expected_amount'  => ['nullable', 'numeric', 'min:0', 'max:' . InputRules::MONEY_MAX],
+            // A Ref No. the tenant typed: checked against the receipt
+            'reference_number' => ['nullable', 'string', 'max:' . \App\Services\GcashReceiptVerifier::REF_MAX],
+        ]);
 
-        $result = app(\App\Services\ReceiptOcrService::class)->scan($request->file('receipt'));
+        $expected = isset($validated['expected_amount']) ? (float) $validated['expected_amount'] : null;
+        $result = $guard->check($request->file('receipt'), $expected, [], $validated['reference_number'] ?? null);
 
-        // 200 even when the scan fails: the tenant just types the reference instead
-        return response()->json($result);
+        return response()->json(GcashReceiptGuard::forBrowser($result));
     }
 }

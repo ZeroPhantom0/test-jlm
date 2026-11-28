@@ -482,16 +482,75 @@ input::-webkit-strong-password-auto-fill-button {
         border-radius: 2px;
     }
 
-    @layer base {
+    /* ============================================================
+       ROW ACTION ICONS (admin tables / cards)
+       One look for every View / Edit / Delete / Approve / Reject icon:
+         <i class="fa-regular fa-eye action-icon" title="View"></i>
+         <i class="fa-regular fa-pen-to-square action-icon" title="Edit"></i>
+         <i class="fa-regular fa-trash-can action-icon action-icon--danger" title="Delete"></i>
+         approve: fa-regular fa-circle-check action-icon action-icon--success
+         reject:  fa-regular fa-circle-xmark action-icon action-icon--reject
+       Works on <i>, <button> and <a>; keep each page's JS hook class.
+       ============================================================ */
+    .action-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        flex-shrink: 0;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: #64748b;            /* slate-500 */
+        font-size: 15px;
+        line-height: 1;
+        cursor: pointer;
+        transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+    }
+    .action-icon > i { font-size: inherit; pointer-events: none; }
+    .action-icon:hover {
+        background: #f1f5f9;        /* slate-100 */
+        color: #0f172a;             /* slate-900 */
+    }
+    .action-icon:active { transform: scale(0.94); }
+    .action-icon:focus-visible {
+        outline: 2px solid #FF8A1F;
+        outline-offset: 2px;
+    }
+    .action-icon--danger:hover  { background: #fff1f2; color: #e11d48; }   /* rose */
+    .action-icon--success       { color: #059669; }                        /* emerald */
+    .action-icon--success:hover { background: #ecfdf5; color: #047857; }
+    .action-icon--reject        { color: #e11d48; }
+    .action-icon--reject:hover  { background: #fff1f2; color: #be123c; }
+}
+
+/* Every clickable element shows the hand cursor (Tailwind v4's reset leaves
+   buttons on the default arrow). Top level, so nothing nested overrides it. */
+@layer base {
     button:not(:disabled),
-    [role="button"]:not(:disabled) {
+    [role="button"]:not([aria-disabled="true"]),
+    a[href],
+    label[for],
+    summary,
+    select:not(:disabled),
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    input[type="file"]:not(:disabled),
+    input[type="submit"]:not(:disabled),
+    input[type="button"]:not(:disabled) {
         cursor: pointer;
     }
 
-    button:disabled {
+    button:disabled,
+    input:disabled,
+    select:disabled,
+    [aria-disabled="true"] {
         cursor: not-allowed;
     }
 }
+
+@layer components {
 
     /* ============================================================
    MODAL STYLES (Added for Signup Modals)

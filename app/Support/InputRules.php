@@ -17,7 +17,7 @@ final class InputRules
     // ── Text lengths ────────────────────────────────────────────
     public const NAME          = 100;   // person full name
     public const EMAIL         = 254;   // RFC 5321 max address length
-    public const PHONE         = 20;    // E.164 (15 digits) + "+", spaces, dashes
+    public const PHONE         = 11;    // PH mobile: 09XXXXXXXXX
     public const PASSWORD_MIN  = 8;     // NIST SP 800-63B
     public const PASSWORD_MAX  = 64;    // OWASP recommended cap (bcrypt truncates at 72 bytes)
     public const TITLE         = 150;   // announcement / request / scene titles
@@ -60,8 +60,8 @@ final class InputRules
     /** Letters (any language), spaces, dots, apostrophes, hyphens: "Ma. Clara O'Neil-Cruz Jr." */
     public const NAME_REGEX = "/^[\pL\pM][\pL\pM\s.'\-]*$/u";
 
-    /** Optional "+", then digits with optional spaces / dashes / parentheses. */
-    public const PHONE_REGEX = '/^\+?[0-9][0-9\s\-()]{5,18}[0-9]$/';
+    /** Exactly 11 digits, e.g. 09123456789. */
+    public const PHONE_REGEX = '/^[0-9]{11}$/';
 
     /** Alphanumeric references, allowing dashes, spaces and slashes inside. */
     public const REFERENCE_REGEX = '/^[A-Za-z0-9][A-Za-z0-9\-\/ ]*$/';
@@ -120,6 +120,44 @@ final class InputRules
     public static function reference(bool $required = true): array
     {
         return [self::presence($required), 'string', 'max:' . self::REFERENCE_NO, 'regex:' . self::REFERENCE_REGEX];
+    }
+
+    /**
+     * A GCash / InstaPay / QR Ph Ref No., AFTER normalizeGcashReference():
+     * 8–30 letters and digits (9-digit Pay Online, 13-digit GCash, up to
+     * 25-character InstaPay trace IDs), never used for another payment.
+     * $ownInvoiceIds: invoices that may reuse it (the same bill, re-sent).
+     */
+    public static function gcashReference(array $ownInvoiceIds = []): array
+    {
+        return [
+            'required', 'string',
+            'min:' . \App\Services\GcashReceiptVerifier::REF_MIN,
+            'max:' . \App\Services\GcashReceiptVerifier::REF_MAX,
+            'regex:/^[A-Z0-9]+$/',
+            \Illuminate\Validation\Rule::unique('gcash_transactions', 'reference_number')
+                ->where(fn ($q) => $q->where(fn ($w) => $w->whereNull('invoice_id')->orWhereNotIn('invoice_id', $ownInvoiceIds ?: [0]))),
+        ];
+    }
+
+    /** Messages for gcashReference(), keyed for $request->validate(..., $messages). */
+    public static function gcashReferenceMessages(string $field): array
+    {
+        return [
+            "{$field}.required" => 'Please enter the GCash Ref No. from your receipt.',
+            "{$field}.min"      => 'The Ref No. is too short: it should be 8 to 30 letters or digits.',
+            "{$field}.max"      => 'The Ref No. is too long: it should be 8 to 30 letters or digits.',
+            "{$field}.regex"    => 'The Ref No. can only contain letters and digits.',
+            "{$field}.unique"   => 'This GCash Ref No. was already used for another payment. Upload the receipt of a new payment.',
+        ];
+    }
+
+    /** Strip spaces / hyphens and uppercase the Ref No. in the request, before validating. */
+    public static function normalizeGcashReference(\Illuminate\Http\Request $request, string $field): void
+    {
+        if ($request->has($field)) {
+            $request->merge([$field => \App\Services\GcashReceiptVerifier::normalizeReference($request->input($field)) ?? '']);
+        }
     }
 
     public static function time(bool $required = false): array

@@ -745,6 +745,9 @@ function RoomCard({ room }) {
                     </span>
                 </div>
 
+                {/* Reserved / Occupied status is already on the thumbnail badge,
+                    so the box only adds what the badge can't: when it frees up. */}
+                {(room.status !== "Reserved" || room.next_booking) && (
                 <div
                     className={`availability-box ${
                         room.status === "Available"
@@ -755,17 +758,14 @@ function RoomCard({ room }) {
                     }`}
                 >
                     <div>
-                        <small>
-                            <i className="bi bi-calendar3" />{" "}
-                            {room.status === "Available"
-                                ? "Available Now"
-                                : "Current Status"}
-                        </small>
-                        <strong>
-                            {room.status === "Available"
-                                ? "Ready for Move-in"
-                                : room.status}
-                        </strong>
+                        {room.status === "Available" && (
+                            <>
+                                <small>
+                                    <i className="bi bi-calendar3" /> Available Now
+                                </small>
+                                <strong>Ready for Move-in</strong>
+                            </>
+                        )}
 
                         {/* Occupied: when the first current occupant checks out */}
                         {room.status === "Occupied" && (
@@ -796,6 +796,7 @@ function RoomCard({ room }) {
                         )}
                     </div>
                 </div>
+                )}
             </div>
         </div>
     );

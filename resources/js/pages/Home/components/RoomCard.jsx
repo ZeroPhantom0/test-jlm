@@ -50,7 +50,7 @@ export function BedsChip({ room, start = true }) {
     }
     if (room.empty_beds === 1) {
         return (
-            <span className="rb-pulse inline-flex items-center gap-1.5 rounded-full bg-[#BF5600] text-white px-2.5 py-1 text-[11px] font-bold">
+            <span className="rb-pulse inline-flex items-center gap-1.5 rounded-full bg-[#FF8A1F] text-white px-2.5 py-1 text-[11px] font-bold">
                 <i className="fa-solid fa-fire text-[10px]" aria-hidden="true" /> Only 1 left!
             </span>
         );
@@ -58,7 +58,7 @@ export function BedsChip({ room, start = true }) {
     const low = room.empty_beds <= 2;
     return (
         <span className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums",
-            low ? "bg-orange-100 text-[#934300]" : "bg-slate-100 text-slate-700")}>
+            low ? "bg-orange-100 text-[#C25A00]" : "bg-slate-100 text-slate-700")}>
             <i className="fa-solid fa-bed text-[10px]" aria-hidden="true" /> {n} bed{room.empty_beds === 1 ? "" : "s"} left
         </span>
     );
@@ -84,7 +84,7 @@ export function SocialProof({ room }) {
     if (!room.reserved_30d) return null; // only real, non-zero counts
     return (
         <span className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-600">
-            <i className="fa-solid fa-arrow-trend-up text-[10px] text-[#BF5600]" aria-hidden="true" />
+            <i className="fa-solid fa-arrow-trend-up text-[10px] text-[#E06800]" aria-hidden="true" />
             Reserved {room.reserved_30d}× this month
         </span>
     );
@@ -105,7 +105,7 @@ export function TourBadge({ tourId, className = "" }) {
     if (!tourId) return null;
     return (
         <a href={tourHref(tourId)} onClick={(e) => e.stopPropagation()}
-            className={cx("inline-flex items-center gap-1.5 rounded-full bg-[#0F1A33]/85 hover:bg-[#0F1A33] text-white px-3 h-9 text-[12px] font-bold backdrop-blur focus:outline-none focus-visible:ring-2 focus-visible:ring-white", className)}
+            className={cx("inline-flex items-center gap-1.5 rounded-full bg-[#001d4c]/85 hover:bg-[#001d4c] text-white px-3 h-9 text-[12px] font-bold backdrop-blur focus:outline-none focus-visible:ring-2 focus-visible:ring-white", className)}
             aria-label="Open the 360° virtual tour">
             <i className="fa-solid fa-vr-cardboard" aria-hidden="true" /> 360° tour
         </a>
@@ -171,7 +171,7 @@ export function RoomCard({ room, mode, roomChange, view = "grid", delay = 0, onD
                 list ? "flex-col sm:flex-row" : "flex-col")}>
             <div className={cx("relative shrink-0", list ? "sm:w-60 aspect-[16/10] sm:aspect-auto" : "aspect-[16/10]")}>
                 <button type="button" onClick={() => onDetails(room)} aria-label={`View details for Room ${room.num}`}
-                    className="absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E8710A]">
+                    className="absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A1F]">
                     <RoomImage room={room} className="absolute inset-0" />
                 </button>
                 {room.matchScore != null && (
@@ -184,8 +184,8 @@ export function RoomCard({ room, mode, roomChange, view = "grid", delay = 0, onD
             <div className="p-4 flex flex-col gap-2.5 flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <h3 className="text-[15px] font-bold text-slate-900 truncate">Room {room.num}</h3>
-                        <p className="text-[12px] text-slate-500">{room.name}</p>
+                        <h3 className="text-[15px] font-bold text-slate-900 truncate">{room.name}</h3>
+                        <p className="text-[12px] text-slate-500">Room {room.num}</p>
                     </div>
                     <Price room={room} />
                 </div>
@@ -211,20 +211,20 @@ export function FeaturedRoomCard({ room, mode, roomChange, onDetails, rank = 1 }
             {/* Fixed height so the featured image never balloons on wide screens */}
             <div className="relative h-48 md:h-56 shrink-0">
                 <button type="button" onClick={() => onDetails(room)} aria-label={`View details for Room ${room.num}`}
-                    className="absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E8710A]">
+                    className="absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF8A1F]">
                     <RoomImage room={room} className="absolute inset-0" />
-                    <span className="absolute inset-0 bg-gradient-to-t from-[#0F1A33]/80 via-[#0F1A33]/10 to-transparent" aria-hidden="true" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-[#001d4c]/80 via-[#001d4c]/10 to-transparent" aria-hidden="true" />
                 </button>
                 <span className={cx("absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold shadow tabular-nums pointer-events-none",
-                    rank === 1 ? "bg-[#BF5600] text-white" : "bg-white/95 text-slate-800")}>
+                    rank === 1 ? "bg-[#FF8A1F] text-white" : "bg-white/95 text-slate-800")}>
                     <i className={cx("fa-solid text-[10px]", rank === 1 ? "fa-star" : "fa-thumbs-up")} aria-hidden="true" />
                     {rank === 1 ? "Best Match" : "Great Match"} · {room.matchScore}%
                 </span>
                 <TourBadge tourId={room.tourId} className="absolute top-3 right-3" />
                 <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3 pointer-events-none">
                     <div className="text-white min-w-0">
-                        <h3 className="text-[17px] font-bold truncate">Room {room.num}</h3>
-                        <p className="text-[12.5px] text-white/85">{room.name} · Floor {room.floor}</p>
+                        <h3 className="text-[17px] font-bold truncate">{room.name}</h3>
+                        <p className="text-[12.5px] text-white/85">Room {room.num} · Floor {room.floor}</p>
                     </div>
                     <MatchScoreRing score={room.matchScore} size={50} stroke={4} start={inView} light />
                 </div>
@@ -263,18 +263,18 @@ export function MiniRoomCard({ room, onDetails, delay = 0, className = "" }) {
     return (
         <button type="button" onClick={() => onDetails(room)} style={{ animationDelay: `${delay}ms` }}
             aria-label={`Room ${room.num}, ${room.name}, ${peso(room.price)} per day${room.matchScore != null ? `, ${room.matchScore}% match` : ""}. View details`}
-            className={cx("rb-card rb-fade-up group w-full text-left bg-white rounded-xl border border-slate-200 hover:border-orange-200 p-2.5 flex items-center gap-3 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]", className)}>
+            className={cx("rb-card rb-fade-up group w-full text-left bg-white rounded-xl border border-slate-200 hover:border-orange-200 p-2.5 flex items-center gap-3 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]", className)}>
             <span className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0">
                 <RoomImage room={room} className="absolute inset-0" />
             </span>
             <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-2 min-w-0">
-                    <span className="text-[13.5px] font-bold text-slate-900 whitespace-nowrap">Room {room.num}</span>
+                    <span className="text-[13.5px] font-bold text-slate-900 truncate">{room.name}</span>
                     {room.matchScore != null && (
-                        <span className="shrink-0 rounded-full bg-orange-50 text-[#934300] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums">{room.matchScore}%</span>
+                        <span className="shrink-0 rounded-full bg-orange-50 text-[#C25A00] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums">{room.matchScore}%</span>
                     )}
                 </span>
-                <span className="block text-[11.5px] text-slate-500 truncate">{room.name} · Floor {room.floor}</span>
+                <span className="block text-[11.5px] text-slate-500 truncate">Room {room.num} · Floor {room.floor}</span>
                 {room.reasons?.[0] && (
                     <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-emerald-700 font-medium min-w-0">
                         <i className="fa-solid fa-circle-check text-[10px] shrink-0" aria-hidden="true" />
@@ -286,7 +286,7 @@ export function MiniRoomCard({ room, onDetails, delay = 0, className = "" }) {
                 <span className="block text-[14px] font-extrabold text-slate-900">{peso(room.price)}</span>
                 <span className="block text-[10.5px] text-slate-500">/day</span>
             </span>
-            <i className="fa-solid fa-chevron-right text-[11px] text-slate-300 group-hover:text-[#BF5600] shrink-0 transition-colors" aria-hidden="true" />
+            <i className="fa-solid fa-chevron-right text-[11px] text-slate-300 group-hover:text-[#E06800] shrink-0 transition-colors" aria-hidden="true" />
         </button>
     );
 }

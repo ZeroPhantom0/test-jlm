@@ -49,10 +49,10 @@ export default function HeroSearch({ firstName, filters, onExplore }) {
     };
 
     return (
-        <section className="relative overflow-hidden bg-[#0F1A33] text-white" aria-labelledby="dash-hero-title">
+        <section className="relative overflow-hidden bg-[#001d4c] text-white" aria-labelledby="dash-hero-title">
             <img src="/images/hero-bg.jpg" alt="" aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0F1A33]/90 via-[#0F1A33]/70 to-[#0F1A33]/35" aria-hidden="true" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#001d4c]/90 via-[#001d4c]/70 to-[#001d4c]/35" aria-hidden="true" />
 
             {/* Fills the first screen under the sticky navbar (72px); search bar sits at the bottom */}
             <div className="relative max-w-[1440px] mx-auto px-4 md:px-6 xl:px-8 pt-12 pb-8 sm:pb-12 min-h-[max(560px,calc(100dvh-72px))] flex flex-col">
@@ -74,7 +74,7 @@ export default function HeroSearch({ firstName, filters, onExplore }) {
                         <i className="fa-solid fa-magnifying-glass absolute left-4 text-slate-400 text-[15px]" aria-hidden="true" />
                         <input type="search" value={form.search} onChange={(e) => set("search")(e.target.value)}
                             maxLength={LIMITS.SEARCH} placeholder="Search rooms" autoComplete="off"
-                            className="w-full h-12 pl-11 pr-3 rounded-xl bg-transparent text-[14px] placeholder-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]" />
+                            className="w-full h-12 pl-11 pr-3 rounded-xl bg-transparent text-[14px] placeholder-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]" />
                     </label>
 
                     {/* Phone: stacked rows · Tablet: 3 across · Desktop: inline with the search box */}
@@ -86,7 +86,7 @@ export default function HeroSearch({ firstName, filters, onExplore }) {
                     </div>
 
                     <button type="submit"
-                        className="rb-btn shrink-0 h-12 px-6 rounded-xl bg-[#F7860F] hover:bg-[#E57700] active:bg-[#CC6A00] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#E8710A] mt-1 lg:mt-0 lg:ml-1 lg:self-center">
+                        className="rb-btn shrink-0 h-12 px-6 rounded-xl bg-[#FF8A1F] hover:bg-[#F07C00] active:bg-[#E06800] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#FF8A1F] mt-1 lg:mt-0 lg:ml-1 lg:self-center">
                         Explore <i className="fa-solid fa-arrow-right text-[13px]" aria-hidden="true" />
                     </button>
                 </form>

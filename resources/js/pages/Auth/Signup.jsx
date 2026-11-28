@@ -247,7 +247,7 @@ export default function Signup() {
                                         type="tel"
                                         id="signupPhone"
                                         name="phone"
-                                        placeholder="+63 912 345 6789"
+                                        placeholder="09123456789"
                                         maxLength={LIMITS.PHONE} value={data.phone}
                                         inputMode="tel"
                                         onChange={(e) => setData('phone', onlyPhone(e.target.value))}

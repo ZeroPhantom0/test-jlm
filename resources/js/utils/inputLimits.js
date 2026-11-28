@@ -8,7 +8,7 @@ export const LIMITS = {
     NAME: 100,
     EMAIL: 254,
     RESERVATION_EMAIL: 120,
-    PHONE: 20,
+    PHONE: 11,
     PASSWORD_MIN: 8,
     PASSWORD_MAX: 64,
     TITLE: 150,

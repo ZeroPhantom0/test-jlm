@@ -1000,8 +1000,11 @@ class AuthController extends Controller
         $validated = $request->validate([
             'id_type'                => ['required', 'string', \Illuminate\Validation\Rule::in(self::ID_TYPES)],
             'id_front'               => InputRules::image(true), // must be the scanned photo
-            'id_back'                => InputRules::image(false),
+            // Selfie holding the ID: required (an earlier one on file counts)
+            'id_back'                => InputRules::image(! $existing?->id_back),
             'verification_agreement' => ['accepted'],
+        ], [
+            'id_back.required' => 'Please upload a selfie of you holding your ID.',
         ]);
 
         // Only an ID the scanner verified is accepted, and only for the exact
@@ -1049,7 +1052,7 @@ class AuthController extends Controller
             ? $request->file('id_front')->store('ids/' . $user->id, 'public')
             : null;
 
-        // Optional selfie with the ID: kept when given, so an admin can see
+        // Selfie with the ID (required): kept so an admin can see
         // the person matches the ID
         $backPath = $existing?->id_back;
         if ($request->hasFile('id_back')) {

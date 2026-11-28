@@ -107,10 +107,10 @@
                                 ₱{{ number_format($room->daily_rent, 0) }}
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="flex items-center justify-end gap-3.5 text-slate-400">
-                                    <i class="fa-regular fa-eye cursor-pointer text-[14px] hover:text-slate-900 transition-colors view-room-btn" data-id="{{ $room->id }}" title="View"></i>
-                                    <i class="fa-regular fa-pen-to-square cursor-pointer text-[14px] hover:text-slate-900 transition-colors edit-room-btn" data-id="{{ $room->id }}" title="Edit"></i>
-                                    <i class="fa-regular fa-trash-can cursor-pointer text-[14px] hover:text-rose-600 transition-colors delete-room-btn" data-id="{{ $room->id }}" title="Delete"></i>
+                                <div class="flex items-center justify-end gap-1">
+                                    <i class="fa-regular fa-eye action-icon view-room-btn" data-id="{{ $room->id }}" title="View"></i>
+                                    <i class="fa-regular fa-pen-to-square action-icon edit-room-btn" data-id="{{ $room->id }}" title="Edit"></i>
+                                    <i class="fa-regular fa-trash-can action-icon action-icon--danger delete-room-btn" data-id="{{ $room->id }}" title="Delete"></i>
                                 </div>
                             </td>
                         </tr>

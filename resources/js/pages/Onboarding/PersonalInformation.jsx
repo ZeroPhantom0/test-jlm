@@ -272,7 +272,7 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                         type="tel"
                                         id="contactNumber"
                                         name="contact_number"
-                                        placeholder="+63 912 345 6789"
+                                        placeholder="09123456789"
                                         maxLength={LIMITS.PHONE} value={data.contact_number}
                                         inputMode="tel"
                                         onChange={(e) => setData('contact_number', onlyPhone(e.target.value))}
@@ -322,7 +322,7 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                             type="tel"
                                             id="emergencyNumber"
                                             name="emergency_number"
-                                            placeholder="+63 998 765 4321"
+                                            placeholder="09987654321"
                                             maxLength={LIMITS.PHONE} value={data.emergency_number}
                                             inputMode="tel"
                                             onChange={(e) => setData('emergency_number', onlyPhone(e.target.value))}

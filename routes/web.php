@@ -175,7 +175,9 @@ Route::middleware(['auth', 'onboarding.complete', 'prevent.back.cache'])
         // Payment processing (moved from Billing)
         Route::post('/home/pay',            [TenantHomeController::class, 'pay'])->name('home.pay');
         Route::post('/home/cancel-payment', [TenantHomeController::class, 'cancelPayment'])->name('home.cancel-payment');
-        Route::post('/home/parse-receipt',  [TenantHomeController::class, 'parseReceipt'])->name('home.parse-receipt');
+        // Inline GCash receipt check (OCR.space): limited, each scan costs API quota
+        Route::post('/home/parse-receipt',  [TenantHomeController::class, 'parseReceipt'])
+            ->middleware('throttle:20,1')->name('home.parse-receipt');
 
         Route::get('/notifications/feed', [TenantNotificationController::class, 'index'])
             ->name('notifications.feed');
@@ -187,7 +189,7 @@ Route::middleware(['auth', 'onboarding.complete', 'prevent.back.cache'])
         Route::post('/notifications/read',     [TenantNotificationController::class, 'markRead'])->name('notifications.read');
         Route::post('/notifications/read-all', [TenantNotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
-        Route::post('/reservations/parse-receipt', [TenantReservationController::class, 'parseReceipt'])
+        Route::post('/reservations/parse-receipt', [TenantReservationController::class, 'parseReceipt'])->middleware('throttle:20,1')
             ->name('reservations.parse-receipt');
 
         // ---------- Reservations ----------

@@ -73,13 +73,13 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
 
     return (
         <div className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-labelledby="room-drawer-title">
-            <div className="absolute inset-0 bg-[#0F1A33]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
+            <div className="absolute inset-0 bg-[#001d4c]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
             <div ref={panelRef}
                 className="rb-panel absolute bottom-0 left-0 right-0 max-h-[92dvh] rounded-t-2xl md:rounded-none md:top-0 md:left-auto md:w-[480px] md:max-h-none bg-white flex flex-col shadow-2xl overflow-hidden">
                 <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100">
                     <div className="min-w-0">
-                        <h2 id="room-drawer-title" className="text-[17px] font-bold text-slate-900">Room {room.num}</h2>
-                        <p className="text-[12px] text-slate-500">{room.name} · Floor {room.floor}</p>
+                        <h2 id="room-drawer-title" className="text-[19px] font-extrabold text-[#001d4c]">{room.name}</h2>
+                        <p className="text-[12.5px] text-slate-500">Room {room.num} · Floor {room.floor}</p>
                     </div>
                     <button type="button" onClick={onClose} aria-label="Close room details" data-autofocus
                         className="w-11 h-11 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 active:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300">
@@ -95,7 +95,7 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                                 className="absolute inset-0 w-full h-full object-cover rb-fade-in" />
                             {room.tourId && (
                                 <a href={tourHref(room.tourId)}
-                                    className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-[#0F1A33]/85 hover:bg-[#0F1A33] text-white px-4 h-11 text-[13px] font-bold backdrop-blur focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                    className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-[#001d4c]/85 hover:bg-[#001d4c] text-white px-4 h-11 text-[13px] font-bold backdrop-blur focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
                                     <i className="fa-solid fa-vr-cardboard" aria-hidden="true" /> Take the 360° tour
                                 </a>
                             )}
@@ -104,8 +104,8 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                             <div className="flex gap-2 mt-2.5 overflow-x-auto pb-1" role="group" aria-label="Photos">
                                 {gallery.map((src, i) => (
                                     <button key={src} type="button" onClick={() => setImg(i)} aria-label={`Show photo ${i + 1}`} aria-pressed={i === img}
-                                        className={cx("w-16 aspect-[4/3] rounded-lg overflow-hidden shrink-0 border-2 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]",
-                                            i === img ? "border-[#E8710A]" : "border-transparent opacity-70 hover:opacity-100")}>
+                                        className={cx("w-16 aspect-[4/3] rounded-lg overflow-hidden shrink-0 border-2 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
+                                            i === img ? "border-[#FF8A1F]" : "border-transparent opacity-70 hover:opacity-100")}>
                                         <img src={src} alt="" loading="lazy" className="w-full h-full object-cover" />
                                     </button>
                                 ))}
@@ -178,7 +178,7 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                             </dl>
                         </Section>
 
-                        <a href={houseRulesUrl} className="inline-flex items-center gap-2 h-11 text-[13px] font-semibold text-[#0F1A33] hover:text-[#BF5600] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]">
+                        <a href={houseRulesUrl} className="inline-flex items-center gap-2 h-11 text-[13px] font-semibold text-[#001d4c] hover:text-[#E06800] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]">
                             <i className="fa-solid fa-scroll" aria-hidden="true" /> Read the house rules <i className="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true" />
                         </a>
                     </div>

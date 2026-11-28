@@ -85,15 +85,15 @@
                             <span class="text-lg font-bold text-slate-900">${escapeHtml(a.title)}</span>
                             ${pinnedBadge}
                         </div>
-                        <div class="flex items-center gap-3.5 text-slate-400">
-                            <button type="button" class="hover:text-slate-600 transition toggle-pin-btn" data-ann-id="${a.id}" title="${a.is_pinned ? 'Unpin' : 'Pin'}">
-                                <i class="fa-solid fa-map-pin text-[15px]"></i>
+                        <div class="flex items-center gap-1">
+                            <button type="button" class="action-icon toggle-pin-btn" data-ann-id="${a.id}" title="${a.is_pinned ? 'Unpin' : 'Pin'}">
+                                <i class="fa-solid fa-map-pin"></i>
                             </button>
-                            <button type="button" class="hover:text-slate-600 transition icon-edit" data-ann-id="${a.id}" title="Edit">
-                                <i class="fa-regular fa-pen-to-square text-[15px]"></i>
+                            <button type="button" class="action-icon icon-edit" data-ann-id="${a.id}" title="Edit">
+                                <i class="fa-regular fa-pen-to-square"></i>
                             </button>
-                            <button type="button" class="hover:text-rose-500 transition icon-delete" data-ann-id="${a.id}" title="Delete">
-                                <i class="fa-regular fa-trash-can text-[15px]"></i>
+                            <button type="button" class="action-icon action-icon--danger icon-delete" data-ann-id="${a.id}" title="Delete">
+                                <i class="fa-regular fa-trash-can"></i>
                             </button>
                         </div>
                     </div>

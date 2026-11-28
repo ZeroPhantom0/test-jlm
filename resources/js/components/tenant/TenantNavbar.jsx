@@ -82,7 +82,7 @@ function useDismiss(ref, open, close) {
 }
 
 const iconBtn =
-    "relative w-10 h-10 flex items-center justify-center rounded-full text-white hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]";
+    "relative w-11 h-11 flex items-center justify-center rounded-full text-white hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]";
 
 export default function TenantNavbar({
     active: activeProp = "home",
@@ -194,6 +194,15 @@ export default function TenantNavbar({
             window.dispatchEvent(new Event("home:explore"));
             holdExploreUntil.current = Date.now() + 1200;
             setExploring(true);
+        } else if (key === "home" && onHomePage()) {
+            // Home on the Home page itself → smooth-scroll to the top, no reload
+            e.preventDefault();
+            if (window.location.hash) history.replaceState(null, "", HOME_HREF);
+            const scroller = headerRef.current?.closest(".overflow-y-auto");
+            (scroller || window).scrollTo({ top: 0, behavior: "smooth" });
+            holdExploreUntil.current = Date.now() + 1200;
+            setActive("home");
+            setExploring(false);
         } else if (key !== "explore") {
             setActive(key);
             setExploring(false);
@@ -286,7 +295,7 @@ export default function TenantNavbar({
                         aria-current={isActive("messages") ? "page" : undefined}
                         title="Messages"
                     >
-                        <i className="fa-regular fa-comments text-[19px]" aria-hidden="true" />
+                        <i className="fa-regular fa-comments text-[23px]" aria-hidden="true" />
                         <CountBadge count={badges.messages} label="unread" className="absolute top-0.5 right-0.5 ring-2 ring-[#001d4c] h-[17px] min-w-[17px] text-[9.5px]" />
                     </a>
 

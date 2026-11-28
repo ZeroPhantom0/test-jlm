@@ -4,7 +4,7 @@ import { useCountUp } from "../../../utils/motion";
 import { cx } from "./ui";
 
 /** Circular ring that draws in (and counts up) once `start` is true. */
-export default function MatchScoreRing({ score = 0, size = 52, stroke = 5, start = true, light = false, label, color = "#E8710A" }) {
+export default function MatchScoreRing({ score = 0, size = 52, stroke = 5, start = true, light = false, label, color = "#FF8A1F" }) {
     const r = (size - stroke) / 2;
     const c = 2 * Math.PI * r;
     const shown = useCountUp(score ?? 0, start);

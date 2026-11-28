@@ -2,7 +2,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
-import { scanReceipt } from "../../utils/receiptOcr";
+import ReceiptCheck from "../../components/ReceiptCheck";
+import RefNoInput from "../../components/RefNoInput";
+import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 import { onlyDigits } from '../../utils/numericInput';
 
 const csrf = () =>
@@ -142,7 +144,7 @@ export default function ReservationsModal() {
     const [saving, setSaving] = useState(false);
 
     const [ocrLoading, setOcrLoading] = useState(false);
-    const [ocrError, setOcrError] = useState("");
+    const [scan, setScan] = useState(null); // GCash receipt check (scanReceipt)
 
     const inFlightRef = useRef(false);
     const cancelInFlightRef = useRef(false);
@@ -278,7 +280,7 @@ export default function ReservationsModal() {
                 inFlightRef.current = false;
                 setSaving(false);
                 setOcrLoading(false);
-                setOcrError("");
+                setScan(null);
 
                 const data = JSON.parse(reserveBtn.dataset.room || "{}");
                 setRoom({ ...FALLBACK_ROOM, ...data });
@@ -335,7 +337,7 @@ export default function ReservationsModal() {
         setShowReserve(false);
         setNeedsReceiptReupload(false);
         setOcrLoading(false);
-        setOcrError("");
+        setScan(null);
         clearModalState();
     };
 
@@ -474,14 +476,17 @@ export default function ReservationsModal() {
         if (!file) return;
 
         updateField("receipt", file);
+        updateField("reference_no", "");
         setNeedsReceiptReupload(false);
-        setOcrError("");
+        setScan(null);
         setOcrLoading(true);
 
-        // Shared scanner: compresses the photo, reads the reference number
-        const { reference, error } = await scanReceipt(file);
-        if (reference) updateField("reference_no", reference);
-        setOcrError(reference ? "" : error);
+        // Shared check: compresses the screenshot, reads + verifies it.
+        // The compressed copy is what gets submitted (the server re-checks it).
+        const result = await scanReceipt(file);
+        updateField("receipt", result.file);
+        if (result.reference) updateField("reference_no", result.reference);
+        setScan(result);
         setOcrLoading(false);
     };
 
@@ -518,7 +523,20 @@ export default function ReservationsModal() {
     };
 
     // NEW: Intercept the submit to show the warning if 50% down payment
-    const handleSubmitClick = () => {
+    const [refTouched, setRefTouched] = useState(false);
+
+    // A typed Ref No. is checked against the receipt (cached on the server)
+    const recheckRef = async (ref) => {
+        if (ocrLoading) return scan;
+        if (!scan || normalizeRef(ref) === scan.checkedRef) return scan;
+        setOcrLoading(true);
+        const next = await recheckReceipt(scan, form.receipt, ref);
+        setScan(next);
+        setOcrLoading(false);
+        return next;
+    };
+
+    const handleSubmitClick = async () => {
         if (inFlightRef.current || saving) return;
 
         // Run all the standard validations first
@@ -565,12 +583,23 @@ export default function ReservationsModal() {
             }
         }
 
-        if (!form.reference_no.trim()) {
-            alert("Please enter your GCash reference number.");
-            return;
-        }
         if (!form.receipt) {
             alert("Please upload your payment proof.");
+            return;
+        }
+        setRefTouched(true);
+        const ref = normalizeRef(form.reference_no);
+        if (!ref || refError(ref)) {
+            alert(refError(ref) || "Please enter the GCash Ref No. from your receipt.");
+            return;
+        }
+        if (ocrLoading) {
+            alert("Please wait while we check your GCash receipt.");
+            return;
+        }
+        const receiptState = receiptCheck(await recheckRef(ref), payNow);
+        if (!receiptState.ok) {
+            alert(receiptState.message || "Upload a verified GCash receipt.");
             return;
         }
         if (!form.agreed_to_terms) {
@@ -649,7 +678,7 @@ export default function ReservationsModal() {
             clearModalState();
             setNeedsReceiptReupload(false);
             setOcrLoading(false);
-            setOcrError("");
+            setScan(null);
 
             // Let other widgets (Home room browser) celebrate / refresh
             window.dispatchEvent(
@@ -806,7 +835,7 @@ export default function ReservationsModal() {
                                         inFlightRef.current = false;
                                         setSaving(false);
                                         setOcrLoading(false);
-                                        setOcrError("");
+                                        setScan(null);
                                         setShowReserve(true);
                                     }}
                                     className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg py-2.5 text-[13px] font-semibold"
@@ -1517,6 +1546,7 @@ export default function ReservationsModal() {
                                             handleReceiptUpload(file);
                                         } else {
                                             updateField("receipt", null);
+                                            setScan(null);
                                         }
                                     }}
                                     className="hidden"
@@ -1530,34 +1560,20 @@ export default function ReservationsModal() {
                             </div>
 
                             <div className="mb-3">
-                                <label className="block text-[12px] font-semibold text-amber-800 mb-1.5">
+                                <label htmlFor="reservation-ref-no" className="block text-[12px] font-semibold text-amber-800 mb-1.5">
                                     GCash Reference Number{" "}
                                     <span className="text-rose-500">*</span>
                                 </label>
-                                <input
-                                    type="text"
-                                    maxLength={LIMITS.REFERENCE_NO} value={form.reference_no}
-                                    onChange={(e) =>
-                                        updateField(
-                                            "reference_no",
-                                            e.target.value,
-                                        )
-                                    }
-                                    placeholder="e.g. GC-20260401-12345"
-                                    className="w-full bg-white border border-amber-200 rounded-lg px-3 py-2.5 text-[13px] outline-none focus:border-amber-400"
+                                <RefNoInput
+                                    id="reservation-ref-no"
+                                    value={form.reference_no}
+                                    onChange={(v) => updateField("reference_no", v)}
+                                    onBlur={recheckRef}
+                                    showRequired={refTouched}
+                                    describedBy="reservation-receipt-check"
+                                    className="border-amber-200"
                                 />
-                                {ocrLoading && (
-                                    <div className="flex items-center gap-1.5 text-[11px] text-blue-600 mt-1">
-                                        <i className="fa-solid fa-spinner fa-spin"></i>
-                                        Scanning receipt for reference number...
-                                    </div>
-                                )}
-                                {ocrError && (
-                                    <div className="flex items-center gap-1.5 text-[11px] text-amber-600 mt-1">
-                                        <i className="fa-solid fa-circle-exclamation"></i>
-                                        {ocrError}
-                                    </div>
-                                )}
+                                <ReceiptCheck id="reservation-receipt-check" scan={scan} loading={ocrLoading} expected={payNow} />
                             </div>
                             <div className="bg-amber-100 rounded-lg p-3 flex gap-2 text-[12px] text-amber-900 leading-relaxed">
                                 <i className="fa-solid fa-circle-info mt-0.5"></i>

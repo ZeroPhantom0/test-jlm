@@ -2,7 +2,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
-import { scanReceipt } from "../../utils/receiptOcr";
+import ReceiptCheck from "../../components/ReceiptCheck";
+import RefNoInput from "../../components/RefNoInput";
+import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -28,7 +30,7 @@ export default function PaymentModal() {
     const [receipt, setReceipt] = useState(null);
 
     const [ocrLoading, setOcrLoading] = useState(false);
-    const [ocrError, setOcrError] = useState("");
+    const [scan, setScan] = useState(null); // GCash receipt check (scanReceipt)
 
     const invoiceRef = useRef(invoice);
     useEffect(() => {
@@ -119,7 +121,7 @@ export default function PaymentModal() {
                 setReferenceNumber("");
                 setReceipt(null);
                 setError("");
-                setOcrError("");
+                setScan(null);
                 setOcrLoading(false);
                 setOpen(true);
                 return;
@@ -158,7 +160,7 @@ export default function PaymentModal() {
         if (!saving) {
             setOpen(false);
             setOcrLoading(false);
-            setOcrError("");
+            setScan(null);
         }
     };
 
@@ -181,25 +183,55 @@ export default function PaymentModal() {
         if (!file) return;
 
         setReceipt(file);
-        setOcrError("");
+        setScan(null);
+        setReferenceNumber("");
+        setRefTouched(false);
         setOcrLoading(true);
 
-        // Shared scanner: compresses the photo, reads the reference number
-        const { reference, error } = await scanReceipt(file);
-        if (reference) setReferenceNumber(reference);
-        setOcrError(reference ? "" : error);
+        // Shared check: compresses the screenshot, reads + verifies it.
+        // The compressed copy is what gets submitted (the server re-checks it).
+        const result = await scanReceipt(file, { invoiceRef: invoice?.reference });
+        setReceipt(result.file);
+        setScan(result);
+        if (result.reference) setReferenceNumber(result.reference);
         setOcrLoading(false);
+    };
+
+    const [refTouched, setRefTouched] = useState(false);
+
+    // A typed Ref No. is checked against the receipt (cached on the server)
+    const recheckRef = async (ref) => {
+        if (ocrLoading) return scan;
+        if (!scan || normalizeRef(ref) === scan.checkedRef) return scan;
+        setOcrLoading(true);
+        const next = await recheckReceipt(scan, receipt, ref, { invoiceRef: invoice?.reference });
+        setScan(next);
+        setOcrLoading(false);
+        return next;
     };
 
     const handleSubmit = async () => {
         setError("");
-        if (method !== "counter" && !referenceNumber.trim()) {
-            setError("Please enter a reference / transaction number.");
-            return;
-        }
+        setRefTouched(true);
         if (method === "gcash" && !receipt) {
             setError("Please upload your receipt screenshot.");
             return;
+        }
+        if (method === "gcash") {
+            const ref = normalizeRef(referenceNumber);
+            if (!ref || refError(ref)) {
+                setError(refError(ref) || "Please enter the GCash Ref No. from your receipt.");
+                return;
+            }
+            if (ocrLoading) {
+                setError("Please wait while we check your receipt.");
+                return;
+            }
+            const state = receiptCheck(await recheckRef(ref), invoice?.amount);
+            if (!state.ok) {
+                setError(state.message || "Upload a verified GCash receipt.");
+                return;
+            }
         }
         setSaving(true);
 
@@ -388,7 +420,7 @@ export default function PaymentModal() {
                                         onChange={(e) => {
                                             const file = e.target.files[0] || null;
                                             if (file) handleReceiptUpload(file);
-                                            else setReceipt(null);
+                                            else { setReceipt(null); setScan(null); }
                                         }}
                                         className="hidden"
                                     />
@@ -397,25 +429,15 @@ export default function PaymentModal() {
                                     <label htmlFor="reference-number" className="block text-xs font-semibold text-slate-800 mb-1.5">
                                         Reference / Transaction Number <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
+                                    <RefNoInput
                                         id="reference-number"
-                                        name="reference_number"
-                                        type="text"
-                                        maxLength={LIMITS.REFERENCE_NO} value={referenceNumber}
-                                        onChange={(e) => setReferenceNumber(e.target.value)}
-                                        placeholder="e.g. 2013 482 951736"
-                                        className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-blue-400"
+                                        value={referenceNumber}
+                                        onChange={setReferenceNumber}
+                                        onBlur={recheckRef}
+                                        showRequired={refTouched}
+                                        describedBy="receipt-check"
                                     />
-                                    {ocrLoading && (
-                                        <div className="flex items-center gap-1.5 text-[11px] text-blue-600 mt-1">
-                                            <i className="fa-solid fa-spinner fa-spin"></i> Scanning receipt...
-                                        </div>
-                                    )}
-                                    {ocrError && (
-                                        <div className="flex items-center gap-1.5 text-[11px] text-amber-600 mt-1">
-                                            <i className="fa-solid fa-circle-exclamation"></i> {ocrError}
-                                        </div>
-                                    )}
+                                    <ReceiptCheck id="receipt-check" scan={scan} loading={ocrLoading} expected={invoice?.amount} />
                                 </div>
                             </>
                         )}

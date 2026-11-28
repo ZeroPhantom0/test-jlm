@@ -12,11 +12,8 @@
 /** Whole numbers: OTP codes, counts, days, floors, beds. */
 export const onlyDigits = (value) => String(value ?? '').replace(/\D/g, '');
 
-/** Phone numbers: digits, plus a "+" only as the first character. */
-export const onlyPhone = (value) => {
-    const s = String(value ?? '').trim();
-    return (s.startsWith('+') ? '+' : '') + s.replace(/\D/g, '');
-};
+/** Phone numbers: digits only, at most 11 (PH mobile, e.g. 09123456789). */
+export const onlyPhone = (value) => String(value ?? '').replace(/\D/g, '').slice(0, 11);
 
 /**
  * Money / decimals: digits and one ".", at most `decimals` places after it

@@ -33,7 +33,7 @@ export function PriceRange({ facets, filters, onChange }) {
             </div>
             <div className="rb-range">
                 <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-1.5 rounded-full bg-slate-200" />
-                <div className="absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-[#E8710A]" style={{ left: `${pct(vals[0])}%`, right: `${100 - pct(vals[1])}%` }} />
+                <div className="absolute top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-[#FF8A1F]" style={{ left: `${pct(vals[0])}%`, right: `${100 - pct(vals[1])}%` }} />
                 <input type="range" min={lo} max={hi} step={step} value={vals[0]} aria-label="Minimum price per day" aria-valuetext={`${peso(vals[0])} per day`}
                     onChange={(e) => setVals(([, b]) => [Math.min(Number(e.target.value), b), b])}
                     onPointerUp={() => commit(vals)} onKeyUp={() => commit(vals)} />
@@ -56,9 +56,10 @@ const TYPE_META = {
 export function TypeChips({ facets, filters, onChange }) {
     const types = facets.types?.length ? facets.types : ALL_TYPES;
     const counts = facets.typeCounts || {};
-    const toggle = (t) => onChange({ type: filters.type.includes(t) ? filters.type.filter((x) => x !== t) : [...filters.type, t] });
-    const chip = (on) => cx("rb-btn h-11 md:h-10 px-3.5 rounded-full border text-[12.5px] font-semibold inline-flex items-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]",
-        on ? "bg-[#0F1A33] border-[#0F1A33] text-white" : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 active:bg-slate-50");
+    // One type at a time: picking another replaces it ("All types" clears it)
+    const toggle = (t) => onChange({ type: filters.type.length === 1 && filters.type[0] === t ? [] : [t] });
+    const chip = (on) => cx("rb-btn h-11 md:h-10 px-3.5 rounded-full border text-[12.5px] font-semibold inline-flex items-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
+        on ? "bg-[#001d4c] border-[#001d4c] text-white" : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 active:bg-slate-50");
     const countCls = (on) => cx("min-w-5 h-5 px-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center justify-center tabular-nums",
         on ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600");
     const all = filters.type.length === 0;
@@ -110,7 +111,7 @@ export function SearchBox({ value, onChange, suggestions = [] }) {
             <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[13px]" aria-hidden="true" />
             <input type="search" value={value} maxLength={LIMITS.SEARCH} list="room-search-suggestions"
                 onChange={(e) => onChange(e.target.value)} placeholder="Search room number or type…" autoComplete="off"
-                className="w-full h-11 md:h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-[13px] hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A]" />
+                className="w-full h-11 md:h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-[13px] hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]" />
             <datalist id="room-search-suggestions">
                 {suggestions.map((s) => <option key={s} value={s} />)}
             </datalist>
@@ -124,7 +125,7 @@ function FilterSheetInner({ facets, filters, onChange, onClear, total, loading, 
     const count = activeFilterCount(filters);
     return (
         <div className="fixed inset-0 z-[1200] md:hidden" role="dialog" aria-modal="true" aria-labelledby="filter-sheet-title">
-            <div className="absolute inset-0 bg-[#0F1A33]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
+            <div className="absolute inset-0 bg-[#001d4c]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
             <div ref={ref} className="rb-sheet absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[85dvh] flex flex-col overflow-hidden">
                 <div className="flex items-center justify-between px-5 pt-4 pb-2">
                     <h2 id="filter-sheet-title" className="text-[16px] font-bold">Filters</h2>

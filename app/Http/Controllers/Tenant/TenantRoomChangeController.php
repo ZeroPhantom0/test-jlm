@@ -12,11 +12,13 @@ use App\Models\Tenant;
 use App\Models\Reservation;
 use App\Models\Invoice;
 use App\Services\BillingService;
+use App\Services\GcashReceiptGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TenantRoomChangeController extends Controller
 {
@@ -92,7 +94,7 @@ class TenantRoomChangeController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, GcashReceiptGuard $guard)
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
@@ -117,6 +119,9 @@ class TenantRoomChangeController extends Controller
         }
 
         // 1. Validate the incoming request (now including receipt and reference_no)
+        // "1234 567-890123" → "1234567890123" before the rules run
+        InputRules::normalizeGcashReference($request, 'reference_no');
+
         $validated = $request->validate([
             'requested_room' => InputRules::text(InputRules::ROOM_LABEL),
             'room_bed_id'    => InputRules::text(InputRules::ROOM_LABEL, false),
@@ -125,9 +130,9 @@ class TenantRoomChangeController extends Controller
             'companion_names'   => ['nullable', 'array', 'max:' . InputRules::MAX_OCCUPANTS],
             'companion_names.*' => InputRules::name(),
             'reason'         => InputRules::text(InputRules::LONG_TEXT),
-            'reference_no'   => InputRules::reference(),
+            'reference_no'   => InputRules::gcashReference(),
             'receipt'        => InputRules::image(true),
-        ]);
+        ], InputRules::gcashReferenceMessages('reference_no'));
 
         $requestedRoomId = null;
         $availability    = 'AVAILABLE';
@@ -201,6 +206,17 @@ class TenantRoomChangeController extends Controller
         $nights = max(1, (int) $startDate->diffInDays($endDate));
         $totalAmount = $ratePerDay * $nights;
 
+        // GCash receipt: must be verified, show this exact amount, never used before
+        try {
+            $gcash = $guard->enforce($request->file('receipt'), (float) $totalAmount, [], $validated['reference_no']);
+        } catch (ValidationException $e) {
+            Storage::disk('public')->delete($receiptPath);
+            throw $e;
+        }
+        if (! empty($gcash['reference_number'])) {
+            $validated['reference_no'] = $gcash['reference_number'];
+        }
+
         DB::beginTransaction();
         try {
             // 4. Create the Room Change Request
@@ -245,6 +261,8 @@ class TenantRoomChangeController extends Controller
                 'date_paid'      => now()->toDateString(),
             ]);
 
+            $guard->record($gcash, $user->id, $invoice->id, 'room_change', (float) $totalAmount);
+
             DB::commit();
 
             event(new ServiceRequestUpdated('room_change', 'created', $roomChange->id));
@@ -256,6 +274,10 @@ class TenantRoomChangeController extends Controller
                 'message' => 'Room change request submitted successfully.',
                 'data'    => $roomChange,
             ]);
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            Storage::disk('public')->delete($receiptPath);
+            throw $e;
         } catch (\Throwable $e) {
             DB::rollBack();
             if (Storage::disk('public')->exists($receiptPath)) {
@@ -290,7 +312,10 @@ class TenantRoomChangeController extends Controller
             ]);
 
             // The unverified fee invoice is withdrawn with the request
-            return BillingService::voidServiceRequestInvoices($roomChangeRequest->reference_no);
+            $ids = BillingService::voidServiceRequestInvoices($roomChangeRequest->reference_no);
+            // ...and its GCash receipt may be used again
+            GcashReceiptGuard::release($ids);
+            return $ids;
         });
 
         event(new ServiceRequestUpdated('room_change', 'cancelled', $roomChangeRequest->id));

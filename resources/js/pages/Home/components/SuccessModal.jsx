@@ -34,7 +34,7 @@ function SuccessModalInner({ variant = "submitted", room, onClose }) {
     const v = VARIANTS[variant] || VARIANTS.submitted;
     return (
         <div className="fixed inset-0 z-[1600] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="success-title">
-            <div className="absolute inset-0 bg-[#0F1A33]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
+            <div className="absolute inset-0 bg-[#001d4c]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
             <div ref={ref} className="relative rb-pop-in bg-white rounded-2xl shadow-2xl w-full max-w-[440px] p-6">
                 <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mx-auto mb-3" aria-hidden="true">
                     <i className="fa-solid fa-circle-check" />
@@ -44,7 +44,7 @@ function SuccessModalInner({ variant = "submitted", room, onClose }) {
                 <ol className="mt-5 space-y-3">
                     {v.steps.map(([icon, title, text], i) => (
                         <li key={title} className="flex gap-3 rb-fade-up" style={{ animationDelay: `${120 + i * 60}ms` }}>
-                            <span className="w-9 h-9 rounded-xl bg-orange-50 text-[#BF5600] flex items-center justify-center shrink-0" aria-hidden="true"><i className={icon} /></span>
+                            <span className="w-9 h-9 rounded-xl bg-orange-50 text-[#E06800] flex items-center justify-center shrink-0" aria-hidden="true"><i className={icon} /></span>
                             <div><p className="text-[13.5px] font-bold text-slate-900">{title}</p><p className="text-[12.5px] text-slate-500">{text}</p></div>
                         </li>
                     ))}

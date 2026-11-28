@@ -45,6 +45,8 @@ class PaymentDuplicationTest extends TestCase
             \App\Events\TenantsUpdated::class,
         ]);
         Mail::fake();
+        // Fake receipt images are not real GCash receipts (see GcashReceiptGuard)
+        config(['ocr-space.gcash.enforce' => false]);
     }
 
     // ── helpers ────────────────────────────────────────────────

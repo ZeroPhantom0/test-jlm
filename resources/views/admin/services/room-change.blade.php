@@ -101,12 +101,12 @@
                                     </span>
                                 </td>
                                 <td class="py-4 px-4">
-                                    <div class="flex items-center justify-end gap-3">
-                                        <i class="fa-regular fa-circle-check text-emerald-500 text-[15px] cursor-pointer hover:text-emerald-600 transition icon-approve"
+                                    <div class="flex items-center justify-end gap-1">
+                                        <i class="fa-regular fa-circle-check action-icon action-icon--success icon-approve"
                                             title="Approve" data-request-id="{{ $req->id }}"></i>
-                                        <i class="fa-regular fa-circle-xmark text-rose-500 text-[15px] cursor-pointer hover:text-rose-600 transition icon-reject"
+                                        <i class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject"
                                             title="Reject" data-request-id="{{ $req->id }}"></i>
-                                        <i class="fa-regular fa-eye text-slate-700 text-[15px] cursor-pointer hover:text-orange-500 transition open-details-btn"
+                                        <i class="fa-regular fa-eye action-icon open-details-btn"
                                             title="View Details" data-request-id="{{ $req->id }}"></i>
                                     </div>
                                 </td>
@@ -194,10 +194,10 @@
                                             </span>
                                         </td>
                                         <td class="py-4 px-4">
-                                            <div class="flex items-center justify-end gap-3">
-                                                <i class="fa-regular fa-circle-check text-emerald-500 text-[15px] cursor-pointer hover:text-emerald-600 transition icon-approve" title="Approve" data-request-id="${r.id}"></i>
-                                                <i class="fa-regular fa-circle-xmark text-rose-500 text-[15px] cursor-pointer hover:text-rose-600 transition icon-reject" title="Reject" data-request-id="${r.id}"></i>
-                                                <i class="fa-regular fa-eye text-slate-700 text-[15px] cursor-pointer hover:text-orange-500 transition open-details-btn" title="View Details" data-request-id="${r.id}"></i>
+                                            <div class="flex items-center justify-end gap-1">
+                                                <i class="fa-regular fa-circle-check action-icon action-icon--success icon-approve" title="Approve" data-request-id="${r.id}"></i>
+                                                <i class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject" title="Reject" data-request-id="${r.id}"></i>
+                                                <i class="fa-regular fa-eye action-icon open-details-btn" title="View Details" data-request-id="${r.id}"></i>
                                             </div>
                                         </td>
                                     </tr>

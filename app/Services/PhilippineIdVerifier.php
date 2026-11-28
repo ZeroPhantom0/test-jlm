@@ -3,9 +3,10 @@
 namespace App\Services;
 
 /**
- * Checks the text a browser read off a Philippine ID (tesseract.js, run on
- * the tenant's own device: no paid OCR API) and, for the National ID, the
- * PhilSys QR payload.
+ * Checks the text read off a Philippine ID and, for the National ID, the
+ * PhilSys QR payload. The text comes from OCR.space on the server (see
+ * IdVerificationController); the browser's own tesseract.js text is only a
+ * fallback for when OCR.space cannot be reached.
  *
  * For each ID type it looks for:
  *   • an ID number in that ID's official format, and
@@ -18,9 +19,10 @@ namespace App\Services;
  * Only 'verified' IDs are accepted by onboarding; the other statuses tell
  * the tenant what to fix before retrying.
  *
- * Weak point: the text comes from the browser, so a determined user can
- * send made-up text. 'verified' means "the card reads correctly", not
- * "proven genuine". The PhilSys QR signature is not checked either.
+ * Limits: 'verified' means "the card reads correctly", not "proven
+ * genuine" (a good photo of someone else's card still needs the name
+ * check). In the browser-text fallback a determined user could send
+ * made-up text. The PhilSys QR signature is not checked.
  */
 class PhilippineIdVerifier
 {
@@ -46,7 +48,7 @@ class PhilippineIdVerifier
         'passport' => [
             'segments' => [['A', 1, 2, ''], ['D', 7, 7, ''], ['A', 0, 1, '']],
             'format'   => '/^[A-Z]{1,2}\d{7}[A-Z]?$/',
-            'keywords' => ['REPUBLIC OF THE PHILIPPINES', 'REPUBLIKA NG PILIPINAS', 'PASAPORTE'],
+            'keywords' => ['REPUBLIC OF THE PHILIPPINES', 'REPUBLIKA NG PILIPINAS', 'PASAPORTE', 'PASSPORT'],
         ],
         'drivers-license' => [
             'segments' => [['A', 1, 1, ''], ['D', 2, 2, '-'], ['D', 2, 2, '-'], ['D', 6, 6, '']],
@@ -71,12 +73,12 @@ class PhilippineIdVerifier
         'umid' => [
             'segments' => [['D', 4, 4, '-'], ['D', 7, 7, '-'], ['D', 1, 1, '']],
             'format'   => '/^\d{4}-\d{7}-\d$/',
-            'keywords' => ['UNIFIED MULTI-PURPOSE ID', 'UNIFIED MULTI PURPOSE'],
+            'keywords' => ['UNIFIED MULTI-PURPOSE ID', 'UNIFIED MULTI PURPOSE', 'COMMON REFERENCE NUMBER'],
         ],
         'postal-id' => [
             'segments' => [['A', 3, 3, ''], ['D', 12, 12, ''], ['A', 0, 1, '']],
             'format'   => '/^[A-Z]{3}\d{12}[A-Z]?$/',
-            'keywords' => ['POSTAL IDENTITY CARD', 'PHLPOST', 'PHILIPPINE POSTAL', 'POSTAL ID'],
+            'keywords' => ['POSTAL IDENTITY CARD', 'PHLPOST', 'PHILPOST', 'PHILIPPINE POSTAL', 'POSTAL ID'],
         ],
     ];
 

@@ -3,12 +3,14 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import axios from 'axios';
 
 /**
- * Philippine ID scanner. Everything runs for free in the browser:
+ * Philippine ID scanner:
  *   • camera (getUserMedia) with a card-shaped guide, or a photo upload
- *   • text reading with tesseract.js (no paid OCR API)
  *   • National ID only: the PhilSys QR code, read with html5-qrcode
- * Then POSTs { id_type, raw_text, qr_data, image } to the server, which
- * checks the ID number format and issuer markings.
+ *   • POSTs { id_type, qr_data, image } (image max 1600 px, under 1 MB); the
+ *     server reads the card with OCR.space and checks the ID number format,
+ *     issuer markings and name
+ *   • only if OCR.space cannot be reached (answer's ocr_source !== 'server')
+ *     is the text read here with tesseract.js and sent as raw_text
  *
  * Props:
  *  - idType                 one of the onboarding ID types ('passport', 'sss', …)
@@ -26,7 +28,9 @@ import axios from 'axios';
 
 const CARD_RATIO = 85.6 / 54;      // ISO ID-1 card: every PH ID except the passport page
 const OCR_WIDTH  = 1800;           // tesseract reads small print best around this size
-const MAX_UPLOAD_EDGE = 2400;
+const MAX_UPLOAD_EDGE = 2400;      // working copy for the in-browser fallback OCR
+const SEND_EDGE  = 1600;           // photo sent to the server (OCR.space)
+const SEND_BYTES = 950 * 1024;     // OCR.space free plan: 1 MB per file
 
 const STATUS_UI = {
     verified:       { icon: 'bi-patch-check-fill',       title: 'ID verified' },
@@ -52,14 +56,34 @@ function guideFor(videoRatio) {
     return { w, h };
 }
 
-function canvasToFile(canvas, name) {
+function canvasToFile(canvas, name, quality = 0.92) {
     return new Promise((resolve, reject) => {
         canvas.toBlob(
             (blob) => (blob ? resolve(new File([blob], name, { type: 'image/jpeg' })) : reject(new Error('capture'))),
             'image/jpeg',
-            0.92,
+            quality,
         );
     });
+}
+
+/**
+ * The photo that is sent (and later submitted as id_front): max 1600 px and
+ * under ~950 KB, so OCR.space's free plan accepts it and answers fast.
+ */
+async function uploadFile(canvas, name) {
+    let edge = SEND_EDGE;
+    let file = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+        const scale = Math.min(1, edge / Math.max(canvas.width, canvas.height));
+        const out = document.createElement('canvas');
+        out.width = Math.round(canvas.width * scale);
+        out.height = Math.round(canvas.height * scale);
+        out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+        file = await canvasToFile(out, name, 0.88);
+        if (file.size <= SEND_BYTES) return file;
+        edge = Math.round(edge * 0.8);
+    }
+    return file;
 }
 
 /** Larger, greyscale, higher-contrast copy for OCR. */
@@ -220,7 +244,8 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
         try {
             let data = await check(scan.file, scan.text, type, qr);
 
-            if (data.status !== 'verified' && scan.canvas) {
+            // The server already read the photo upright and sideways
+            if (data.status !== 'verified' && scan.canvas && data.ocr_source !== 'server') {
                 if (scan.rotatedText == null) {
                     const worker = await getWorker();
                     const parts = [];
@@ -253,20 +278,39 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
         setStep({ label: 'Preparing…', pct: 0 });
 
         try {
-            const file = await canvasToFile(canvas, `${idType}-front.jpg`);
+            const file = await uploadFile(canvas, `${idType}-front.jpg`);
             setPreview((old) => {
                 if (old) URL.revokeObjectURL(old);
                 return URL.createObjectURL(file);
             });
-
-            const worker = await getWorker();
-            const { data } = await worker.recognize(prepareForOcr(canvas));
 
             let qr = qrData;
             if (isNational && !qr) {
                 qr = await readQrFromImage(file);
                 if (qr) setQrData(qr);
             }
+
+            // 1. The server reads the photo with OCR.space
+            setStep({ label: 'Reading your ID…', pct: 60 });
+            let first;
+            try {
+                first = await check(file, '', idType, qr);
+            } catch (err) {
+                setError(errorMessage(err));
+                setView(lastScanRef.current ? 'result' : 'idle');
+                return;
+            }
+            if (first.ocr_source === 'server') {
+                lastScanRef.current = { file, canvas: null, text: '', rotatedText: null };
+                setResult(first);
+                setView('result');
+                onVerifiedRef.current?.(first, file);
+                return;
+            }
+
+            // 2. OCR.space unreachable: read the text here in the browser instead
+            const worker = await getWorker();
+            const { data } = await worker.recognize(prepareForOcr(canvas));
 
             lastScanRef.current = { file, canvas, text: data.text, rotatedText: null };
             await verify(lastScanRef.current, idType, qr);
@@ -445,7 +489,7 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
                 <div className="id-scanner__intro">
                     <i className="bi bi-person-vcard"></i>
                     <strong>Scan the front of your ID</strong>
-                    <span>Place it on a plain, dark surface in good light. The text is read on your device.</span>
+                    <span>Place it on a plain, dark surface in good light, with the card filling the frame and no glare.</span>
                 </div>
             )}
 

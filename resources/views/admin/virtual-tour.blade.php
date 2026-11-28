@@ -90,11 +90,11 @@
                 </div>
                 <div class="text-xs text-slate-400">{{ $tour->created_at->format('M d, Y') }}</div>
             </div>
-            <div class="flex items-center gap-4 text-slate-400 text-[15px]">
-                <i class="fa-regular fa-eye cursor-pointer hover:text-slate-900 transition view-tour-btn" data-tour='@json($tour->toViewerArray())' title="Preview Tour"></i>
+            <div class="flex items-center gap-1">
+                <i class="fa-regular fa-eye action-icon view-tour-btn" data-tour='@json($tour->toViewerArray())' title="Preview Tour"></i>
                 <a href="{{ route('admin.virtual-tour.builder', $tour->id) }}" title="Hotspot Configuration" class="text-slate-400 hover:text-slate-900 transition"><i class="fa-solid fa-signal"></i></a>
-                <i class="fa-regular fa-pen-to-square cursor-pointer hover:text-slate-900 transition edit-tour-btn" data-tour='@json($tour->toEditArray())' title="Edit Tour"></i>
-                <i class="fa-regular fa-trash-can cursor-pointer hover:text-rose-500 transition delete-tour-btn" data-tour-id="{{ $tour->id }}" data-tour-title="{{ $tour->title }}" title="Delete Tour"></i>
+                <i class="fa-regular fa-pen-to-square action-icon edit-tour-btn" data-tour='@json($tour->toEditArray())' title="Edit Tour"></i>
+                <i class="fa-regular fa-trash-can action-icon action-icon--danger delete-tour-btn" data-tour-id="{{ $tour->id }}" data-tour-title="{{ $tour->title }}" title="Delete Tour"></i>
             </div>
         </div>
         @empty

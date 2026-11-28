@@ -99,19 +99,19 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="flex items-center gap-3">
+                                    <div class="flex items-center gap-1">
                                         @if ($inv->status === 'Pending')
-                                            <i class="fa-solid fa-circle-check text-emerald-600 text-[15px] cursor-pointer hover:text-emerald-800 transition icon-verify"
+                                            <i class="fa-regular fa-circle-check action-icon action-icon--success icon-verify"
                                                 title="Verify Payment" data-tn="{{ $inv->transaction_no }}"></i>
-                                            <i class="fa-solid fa-circle-xmark text-rose-500 text-[15px] cursor-pointer hover:text-rose-700 transition icon-reject"
+                                            <i class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject"
                                                 title="Reject Payment" data-tn="{{ $inv->transaction_no }}"></i>
                                         @endif
                                         
                                         {{-- Removed Bell Icon --}}
 
-                                        <i class="fa-solid fa-pen text-slate-700 text-[15px] cursor-pointer hover:text-orange-500 transition icon-edit"
+                                        <i class="fa-regular fa-pen-to-square action-icon icon-edit"
                                             title="Edit Invoice" data-tn="{{ $inv->transaction_no }}"></i>
-                                        <i class="fa-solid fa-eye text-slate-700 text-[15px] cursor-pointer hover:text-orange-500 transition icon-view"
+                                        <i class="fa-regular fa-eye action-icon icon-view"
                                             title="View Summary" data-tn="{{ $inv->transaction_no }}"></i>
                                     </div>
                                 </td>
@@ -226,14 +226,14 @@
                                         </span>
                                     </td>
                                     <td class="py-3.5 px-4">
-                                        <div class="flex items-center gap-3">
+                                        <div class="flex items-center gap-1">
                                             ${inv.status === 'Pending' ? `
-                                                <i class="fa-solid fa-circle-check text-emerald-600 text-[15px] cursor-pointer hover:text-emerald-800 transition icon-verify" title="Verify Payment" data-tn="${inv.transaction_no}"></i>
-                                                <i class="fa-solid fa-circle-xmark text-rose-500 text-[15px] cursor-pointer hover:text-rose-700 transition icon-reject" title="Reject Payment" data-tn="${inv.transaction_no}"></i>
+                                                <i class="fa-regular fa-circle-check action-icon action-icon--success icon-verify" title="Verify Payment" data-tn="${inv.transaction_no}"></i>
+                                                <i class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject" title="Reject Payment" data-tn="${inv.transaction_no}"></i>
                                             ` : ''}
                                             
-                                            <i class="fa-solid fa-pen text-slate-700 text-[15px] cursor-pointer hover:text-orange-500 transition icon-edit" title="Edit Invoice" data-tn="${inv.transaction_no}"></i>
-                                            <i class="fa-solid fa-eye text-slate-700 text-[15px] cursor-pointer hover:text-orange-500 transition icon-view" title="View Summary" data-tn="${inv.transaction_no}"></i>
+                                            <i class="fa-regular fa-pen-to-square action-icon icon-edit" title="Edit Invoice" data-tn="${inv.transaction_no}"></i>
+                                            <i class="fa-regular fa-eye action-icon icon-view" title="View Summary" data-tn="${inv.transaction_no}"></i>
                                         </div>
                                     </td>
                                 </tr>

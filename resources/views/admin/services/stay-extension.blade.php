@@ -94,12 +94,12 @@
                                     <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold {{ $req->status_class }}">{{ $req->status }}</span>
                                 </td>
                                 <td class="py-4 px-5">
-                                    <div class="flex items-center justify-end gap-3 text-slate-400 text-sm">
-                                        <i class="fa-regular fa-circle-check text-emerald-500 cursor-pointer hover:text-emerald-600 row-approve-btn"
+                                    <div class="flex items-center justify-end gap-1">
+                                        <i class="fa-regular fa-circle-check action-icon action-icon--success row-approve-btn"
                                             data-request-id="{{ $req->id }}" title="Approve"></i>
-                                        <i class="fa-regular fa-circle-xmark text-rose-500 cursor-pointer hover:text-rose-600 row-reject-btn"
+                                        <i class="fa-regular fa-circle-xmark action-icon action-icon--reject row-reject-btn"
                                             data-request-id="{{ $req->id }}" title="Reject"></i>
-                                        <i class="fa-regular fa-eye cursor-pointer hover:text-slate-700 open-details-btn"
+                                        <i class="fa-regular fa-eye action-icon open-details-btn"
                                             data-request-id="{{ $req->id }}" title="View Details"></i>
                                     </div>
                                 </td>
@@ -180,10 +180,10 @@
                                     <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold ${r.status_class}">${r.status}</span>
                                 </td>
                                 <td class="py-4 px-5">
-                                    <div class="flex items-center justify-end gap-3 text-slate-400 text-sm">
-                                        <i class="fa-regular fa-circle-check text-emerald-500 cursor-pointer hover:text-emerald-600 row-approve-btn" data-request-id="${r.id}" title="Approve"></i>
-                                        <i class="fa-regular fa-circle-xmark text-rose-500 cursor-pointer hover:text-rose-600 row-reject-btn" data-request-id="${r.id}" title="Reject"></i>
-                                        <i class="fa-regular fa-eye cursor-pointer hover:text-slate-700 open-details-btn" data-request-id="${r.id}" title="View Details"></i>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <i class="fa-regular fa-circle-check action-icon action-icon--success row-approve-btn" data-request-id="${r.id}" title="Approve"></i>
+                                        <i class="fa-regular fa-circle-xmark action-icon action-icon--reject row-reject-btn" data-request-id="${r.id}" title="Reject"></i>
+                                        <i class="fa-regular fa-eye action-icon open-details-btn" data-request-id="${r.id}" title="View Details"></i>
                                     </div>
                                 </td>
                             </tr>

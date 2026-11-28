@@ -200,7 +200,7 @@ export default function NotificationBell({ buttonClassName = "" }) {
                 aria-expanded={open}
                 title="Notifications"
             >
-                <i className="fa-regular fa-bell text-[19px]" aria-hidden="true" />
+                <i className="fa-regular fa-bell text-[23px]" aria-hidden="true" />
                 {unreadCount > 0 && (
                     <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 flex items-center justify-center bg-rose-500 text-white text-[9.5px] font-bold rounded-full ring-2 ring-[#001d4c] tabular-nums">
                         {unreadCount > 99 ? "99+" : unreadCount}

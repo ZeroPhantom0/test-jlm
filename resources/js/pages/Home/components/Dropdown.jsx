@@ -152,9 +152,9 @@ export default function Dropdown({ label, value, options, onChange, variant = "f
             className={cx(
                 "group w-full min-w-0 flex items-center gap-2 text-left transition-colors focus:outline-none",
                 variant === "hero"
-                    ? "h-full px-4 py-2 rounded-xl hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#E8710A]"
-                    : cx("h-11 md:h-10 px-3 rounded-lg border bg-white focus-visible:ring-2 focus-visible:ring-[#E8710A]",
-                        open ? "border-[#E8710A]" : "border-slate-200 hover:border-slate-300"),
+                    ? "h-full px-4 py-2 rounded-xl hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#FF8A1F]"
+                    : cx("h-11 md:h-10 px-3 rounded-lg border bg-white focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
+                        open ? "border-[#FF8A1F]" : "border-slate-200 hover:border-slate-300"),
             )}>
             <span className="flex-1 min-w-0">
                 {variant === "hero" && (
@@ -164,7 +164,7 @@ export default function Dropdown({ label, value, options, onChange, variant = "f
                     {selected?.label}
                 </span>
             </span>
-            <i className={cx("fa-solid fa-chevron-down text-[11px] text-slate-400 transition-transform duration-200 shrink-0", open && "rotate-180 text-[#E8710A]")}
+            <i className={cx("fa-solid fa-chevron-down text-[11px] text-slate-400 transition-transform duration-200 shrink-0", open && "rotate-180 text-[#FF8A1F]")}
                 aria-hidden="true" />
         </button>
     );
@@ -183,7 +183,7 @@ export default function Dropdown({ label, value, options, onChange, variant = "f
                     isSel && "font-semibold text-slate-900",
                 )}>
                 <span className="flex-1 min-w-0 truncate">{o.label}</span>
-                <i className={cx("fa-solid fa-check text-[12px] text-[#E8710A] shrink-0", !isSel && "invisible")} aria-hidden="true" />
+                <i className={cx("fa-solid fa-check text-[12px] text-[#FF8A1F] shrink-0", !isSel && "invisible")} aria-hidden="true" />
             </li>
         );
     });
@@ -201,7 +201,7 @@ export default function Dropdown({ label, value, options, onChange, variant = "f
     const menu = open && createPortal(
         mobile ? (
             <div className="fixed inset-0 z-[1400]">
-                <div className="absolute inset-0 bg-[#0F1A33]/50 backdrop-blur-[2px] rb-fade-in" onClick={() => close()} />
+                <div className="absolute inset-0 bg-[#001d4c]/50 backdrop-blur-[2px] rb-fade-in" onClick={() => close()} />
                 <div className="rb-sheet absolute bottom-0 inset-x-0 bg-white rounded-t-2xl shadow-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <div className="flex justify-center pt-2.5" aria-hidden="true"><span className="w-10 h-1 rounded-full bg-slate-200" /></div>
                     <div className="flex items-center justify-between px-5 pt-2 pb-1">

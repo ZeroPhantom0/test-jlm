@@ -8,11 +8,11 @@ export const cx = (...c) => c.filter(Boolean).join(" ");
 export const peso = (n) =>
     "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 0 });
 
-/** Brand colors. CTA shades are darkened so white text passes WCAG AA (≥4.5:1). */
+/** Brand colors — same navy / orange as the navbar and landing page. */
 export const BRAND = {
-    navy: "#0F1A33",
-    orange: "#E8710A", // accents, rings, borders
-    orangeCta: "#BF5600", // button backgrounds (white text 4.6:1)
+    navy: "#001d4c",
+    orange: "#FF8A1F", // accents, rings, borders
+    orangeCta: "#FF8A1F", // button backgrounds (app brand orange)
     green: "#16A34A",
     greenCta: "#15803D", // Pay Now (white text 5:1)
     red: "#E11D48",
@@ -45,10 +45,10 @@ const btnBase =
     "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btn = {
-    primary: cx(btnBase, "bg-[#BF5600] hover:bg-[#A84C00] active:bg-[#934300] text-white shadow-sm hover:shadow-md focus-visible:ring-[#E8710A]"),
+    primary: cx(btnBase, "bg-[#FF8A1F] hover:bg-[#F07C00] active:bg-[#E06800] text-white shadow-sm hover:shadow-md focus-visible:ring-[#FF8A1F]"),
     pay: cx(btnBase, "bg-[#15803D] hover:bg-[#166534] active:bg-[#14532d] text-white shadow-sm hover:shadow-md focus-visible:ring-[#16A34A]"),
     secondary: cx(btnBase, "bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 text-slate-800 focus-visible:ring-slate-300"),
-    ghostDark: cx(btnBase, "bg-white/10 hover:bg-white/20 active:bg-white/25 border border-white/20 text-white focus-visible:ring-white/60 focus-visible:ring-offset-[#0F1A33]"),
+    ghostDark: cx(btnBase, "bg-white/10 hover:bg-white/20 active:bg-white/25 border border-white/20 text-white focus-visible:ring-white/60 focus-visible:ring-offset-[#001d4c]"),
     disabled: cx(btnBase, "bg-slate-100 text-slate-400 cursor-not-allowed"),
     md: "h-10 px-4 text-[13px]",
     lg: "h-11 px-5 text-[13.5px]",
@@ -73,7 +73,7 @@ export function BentoTile({ xl = 12, md = 6, index = 0, tone = "light", classNam
             className={cx(
                 "rb-fade-up rounded-2xl min-w-0",
                 XL[xl], MD[md],
-                tone === "dark" ? "bg-[#0F1A33] text-white" : tone === "none" ? "" : "bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,26,51,0.04)]",
+                tone === "dark" ? "bg-[#001d4c] text-white" : tone === "none" ? "" : "bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,26,51,0.04)]",
                 className,
             )}
         >
@@ -82,7 +82,7 @@ export function BentoTile({ xl = 12, md = 6, index = 0, tone = "light", classNam
     );
 }
 
-export function TileHeader({ icon, iconClass = "bg-orange-50 text-[#BF5600]", title, subtitle, action }) {
+export function TileHeader({ icon, iconClass = "bg-orange-50 text-[#E06800]", title, subtitle, action }) {
     return (
         <div className="flex items-start justify-between gap-3 mb-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -103,7 +103,7 @@ export function TileHeader({ icon, iconClass = "bg-orange-50 text-[#BF5600]", ti
 
 export function ViewAll({ href, label = "View all" }) {
     return (
-        <a href={href} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#BF5600] hover:text-[#934300] rounded-lg px-2 py-2 -mr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8710A] whitespace-nowrap">
+        <a href={href} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#E06800] hover:text-[#C25A00] rounded-lg px-2 py-2 -mr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F] whitespace-nowrap">
             {label} <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
         </a>
     );
@@ -140,8 +140,8 @@ export function StatusPill({ status }) {
         rejected: "bg-rose-50 text-rose-700 ring-rose-200",
         cancelled: "bg-rose-50 text-rose-700 ring-rose-200",
         expired: "bg-slate-100 text-slate-600 ring-slate-200",
-        partial: "bg-orange-50 text-[#934300] ring-orange-200",
-        pending: "bg-orange-50 text-[#934300] ring-orange-200",
+        partial: "bg-orange-50 text-[#C25A00] ring-orange-200",
+        pending: "bg-orange-50 text-[#C25A00] ring-orange-200",
     }[s] || "bg-slate-100 text-slate-600 ring-slate-200";
     return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1", tone)}>{s}</span>;
 }
