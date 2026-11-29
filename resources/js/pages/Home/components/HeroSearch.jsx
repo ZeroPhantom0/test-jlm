@@ -67,26 +67,27 @@ export default function HeroSearch({ firstName, filters, onExplore }) {
                     </p>
                 </div>
 
+                {/* ── Search bar — spans end-to-end with outer margin ── */}
                 <form onSubmit={submit} role="search" aria-label="Search rooms"
-                    className="mt-10 max-w-[1100px] bg-white text-slate-900 rounded-2xl shadow-xl p-2 flex flex-col lg:flex-row lg:items-stretch gap-1 lg:gap-0">
-                    <label className="relative flex items-center lg:flex-[1.4] min-w-0">
+                    className="mt-10 w-full bg-white text-slate-900 rounded-2xl shadow-xl p-2 flex flex-col lg:flex-row lg:items-stretch gap-1 lg:gap-0">
+                    <label className="relative flex items-center lg:flex-[2.4] min-w-0">
                         <span className="sr-only">Search rooms</span>
-                        <i className="fa-solid fa-magnifying-glass absolute left-4 text-slate-400 text-[15px]" aria-hidden="true" />
+                        <i className="fa-solid fa-magnifying-glass absolute left-4 text-slate-400 text-[17px]" aria-hidden="true" />
                         <input type="search" value={form.search} onChange={(e) => set("search")(e.target.value)}
-                            maxLength={LIMITS.SEARCH} placeholder="Search rooms" autoComplete="off"
-                            className="w-full h-12 pl-11 pr-3 rounded-xl bg-transparent text-[14px] placeholder-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]" />
+                            maxLength={LIMITS.SEARCH} placeholder="Search by room number, type, or floor…" autoComplete="off"
+                            className="w-full h-14 pl-12 pr-4 rounded-xl bg-transparent text-[15px] sm:text-[16px] placeholder-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]" />
                     </label>
 
                     {/* Phone: stacked rows · Tablet: 3 across · Desktop: inline with the search box */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex-[3] min-w-0 border-t lg:border-t-0 lg:border-l border-slate-200
                         divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
-                        <div className="py-1 sm:px-1"><Dropdown id="hero-price" variant="hero" label="Price" value={form.sort} onChange={set("sort")} options={PRICE_OPTIONS} /></div>
-                        <div className="py-1 sm:px-1"><Dropdown id="hero-type" variant="hero" label="Room Type" value={form.type} onChange={set("type")} options={TYPE_OPTIONS} /></div>
-                        <div className="py-1 sm:px-1"><Dropdown id="hero-availability" variant="hero" label="Availability" value={form.availability} onChange={set("availability")} options={AVAILABILITY_OPTIONS} /></div>
+                        <div className="py-1 sm:px-1 flex items-center"><Dropdown id="hero-price" variant="hero" label="Price" value={form.sort} onChange={set("sort")} options={PRICE_OPTIONS} /></div>
+                        <div className="py-1 sm:px-1 flex items-center"><Dropdown id="hero-type" variant="hero" label="Room Type" value={form.type} onChange={set("type")} options={TYPE_OPTIONS} /></div>
+                        <div className="py-1 sm:px-1 flex items-center"><Dropdown id="hero-availability" variant="hero" label="Availability" value={form.availability} onChange={set("availability")} options={AVAILABILITY_OPTIONS} /></div>
                     </div>
 
                     <button type="submit"
-                        className="rb-btn shrink-0 h-12 px-6 rounded-xl bg-[#FF8A1F] hover:bg-[#F07C00] active:bg-[#E06800] text-white text-[14.5px] font-bold inline-flex items-center justify-center gap-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#FF8A1F] mt-1 lg:mt-0 lg:ml-1 lg:self-center">
+                        className="rb-btn shrink-0 h-14 px-7 rounded-xl bg-[#FF8A1F] hover:bg-[#F07C00] active:bg-[#E06800] text-white text-[15px] font-bold inline-flex items-center justify-center gap-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#FF8A1F] mt-1 lg:mt-0 lg:ml-1 lg:self-center">
                         Explore <i className="fa-solid fa-arrow-right text-[13px]" aria-hidden="true" />
                     </button>
                 </form>

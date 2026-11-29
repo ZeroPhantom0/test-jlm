@@ -74,7 +74,13 @@ export default function TenantHome(initial) {
         const onHash = () => {
             if (window.location.hash === `#${BROWSER_ID}`) scrollToBrowser();
         };
-        onHash();
+        // Landing here (e.g. Back from a 360° tour): jump straight to the
+        // browser, then once more after the rooms load and the page settles
+        if (window.location.hash === `#${BROWSER_ID}`) {
+            const jump = () => document.getElementById(BROWSER_ID)?.scrollIntoView({ block: "start" });
+            requestAnimationFrame(jump);
+            setTimeout(jump, 450);
+        }
         window.addEventListener("hashchange", onHash);
         window.addEventListener("home:explore", scrollToBrowser);
         return () => {

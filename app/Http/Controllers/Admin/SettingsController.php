@@ -14,6 +14,7 @@ use App\Models\Room;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\DatabaseBackup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -70,27 +71,69 @@ class SettingsController extends Controller
                                 ->count(),
         ];
 
-        // Scan for backup files in the storage
-        $backupPath = storage_path('app/backups');
-        $backups = [];
+        // Database backups (Data Management → Backup Database)
+        $backups        = DatabaseBackup::list();
+        $backupSummary  = DatabaseBackup::summary($backups);
+        $backupSettings = DatabaseBackup::settings();
 
-        if (File::exists($backupPath)) {
-            $files = File::files($backupPath);
-            foreach ($files as $file) {
-                if ($file->getExtension() === 'sql') {
-                    $backups[] = [
-                        'name' => $file->getFilename(),
-                        'date' => date('M d, Y', $file->getMTime()),
-                        'time' => date('H:i', $file->getMTime()),
-                        'size' => round($file->getSize() / 1048576, 2) . ' MB',
-                    ];
-                }
-            }
-            // Sort newest first
-            usort($backups, fn($a, $b) => strcmp($b['name'], $a['name']));
-        }
+        return view('admin.settings', compact(
+            'user', 'personalInfo', 'stats', 'backups', 'backupSummary', 'backupSettings', 'archiveCandidates'
+        ));
+    }
 
-        return view('admin.settings', compact('user', 'personalInfo', 'stats', 'backups', 'archiveCandidates'));
+    /**
+     * Data Management → Backup Database card data (live refresh).
+     */
+    public function backupState()
+    {
+        $backups = DatabaseBackup::list();
+
+        return response()->json([
+            'summary'  => DatabaseBackup::summary($backups),
+            'settings' => DatabaseBackup::settings(),
+            'backups'  => array_map(fn ($b) => [
+                'name'         => $b['name'],
+                'type'         => $b['type'],
+                'status'       => $b['status'],
+                'error'        => $b['error'] ?? null,
+                'date'         => $b['date'],
+                'time'         => $b['time'],
+                'size_label'   => $b['size_label'],
+                'download_url' => $b['downloadable'] ? route('admin.settings.download-backup', $b['name']) : null,
+            ], $backups),
+        ]);
+    }
+
+    /**
+     * Data Management → Automatic Backups (on/off, frequency, retention).
+     */
+    public function updateBackupSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'auto_enabled'   => ['required', 'boolean'],
+            'frequency'      => ['required', \Illuminate\Validation\Rule::in(array_keys(DatabaseBackup::FREQUENCIES))],
+            'retention_days' => ['required', 'integer', \Illuminate\Validation\Rule::in(array_keys(DatabaseBackup::RETENTIONS))],
+        ]);
+
+        $s = DatabaseBackup::saveSettings([
+            'auto_enabled'   => (bool) $validated['auto_enabled'],
+            'frequency'      => $validated['frequency'],
+            'retention_days' => (int) $validated['retention_days'],
+        ]);
+
+        AuditLogger::log([
+            'action'      => 'UPDATE',
+            'module'      => 'SYSTEM',
+            'description' => $s['auto_enabled']
+                ? 'Automatic backups on: ' . DatabaseBackup::FREQUENCIES[$s['frequency']][0]
+                    . ', keep ' . DatabaseBackup::RETENTIONS[$s['retention_days']]
+                : 'Automatic backups turned off',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Backup settings saved.',
+        ]);
     }
 
     /**
@@ -327,61 +370,20 @@ class SettingsController extends Controller
      */
     public function backupDatabase()
     {
-        try {
-            $filename = 'backup_' . now()->format('Ymd_His') . '.sql';
-            $path = storage_path('app/backups');
+        @set_time_limit(600);
+        $entry = DatabaseBackup::run('manual');
 
-            if (!File::exists($path)) {
-                File::makeDirectory($path, 0755, true);
-            }
+        AuditLogger::log([
+            'action'      => 'CREATE',
+            'module'      => 'SYSTEM',
+            'description' => 'Manual database backup '
+                . ($entry['status'] === 'success' ? 'created: ' : 'failed: ') . $entry['name'],
+            'status'      => $entry['status'] === 'success' ? 'success' : 'error',
+        ]);
 
-            $fullPath = $path . '/' . $filename;
-
-            // Build command safely (escapeshellarg handles special chars in password)
-            $command = sprintf(
-                'mysqldump --user=%s --password=%s --host=%s %s > %s 2>&1',
-                escapeshellarg(config('database.connections.mysql.username')),
-                escapeshellarg(config('database.connections.mysql.password')),
-                escapeshellarg(config('database.connections.mysql.host')),
-                escapeshellarg(config('database.connections.mysql.database')),
-                escapeshellarg($fullPath)
-            );
-
-            exec($command, $output, $returnVar);
-
-            // If mysqldump missing or failed → write a placeholder AND warn user
-            if ($returnVar !== 0 || !File::exists($fullPath) || File::size($fullPath) < 100) {
-                File::put(
-                    $fullPath,
-                    "-- Backup attempted at " . now() . "\n-- mysqldump unavailable or failed.\n-- Please install mysqldump and ensure it's in PATH.\n"
-                );
-
-                AuditLogger::log([
-                    'action'      => 'CREATE',
-                    'module'      => 'SYSTEM',
-                    'description' => 'Backup fallback written (mysqldump unavailable): ' . $filename,
-                    'status'      => 'warning',
-                ]);
-
-                return $this->backToTab(
-                    'data',
-                    'error',
-                    'mysqldump is not available on this server. A placeholder backup was created — please configure mysqldump for real backups.'
-                );
-            }
-
-            AuditLogger::log([
-                'action'       => 'CREATE',
-                'module'       => 'SYSTEM',
-                'description'  => 'Generated database backup: ' . $filename,
-                'status'       => 'success',
-            ]);
-
-            return $this->backToTab('data', 'success', 'Database backup created successfully.');
-        } catch (\Throwable $e) {
-            report($e);
-            return $this->backToTab('data', 'error', 'Backup failed: ' . $e->getMessage());
-        }
+        return $entry['status'] === 'success'
+            ? $this->backToTab('data', 'success', 'Database backup created: ' . $entry['name'] . ' (' . DatabaseBackup::mb($entry['size']) . ').')
+            : $this->backToTab('data', 'error', 'Backup failed: ' . $entry['error']);
     }
 
     /**
@@ -391,9 +393,9 @@ class SettingsController extends Controller
     {
         // Security: strip any path traversal attempts
         $filename = basename($filename);
-        $path = storage_path('app/backups/' . $filename);
+        $path = DatabaseBackup::dir() . DIRECTORY_SEPARATOR . $filename;
 
-        if (!File::exists($path)) {
+        if (!str_ends_with($filename, '.sql') || !File::exists($path)) {
             abort(404, 'Backup file not found.');
         }
 

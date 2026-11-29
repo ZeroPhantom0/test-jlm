@@ -54,8 +54,8 @@ class SidebarState
             'userEmail'      => $user->email ?? '',
             'avatar'         => $pic ? (str_starts_with($pic, 'http') ? $pic : asset('storage/' . $pic)) : null,
             'isTenant'       => $isApproved,
-            // Services nav is hidden while there's a remaining balance in Billing
-            'servicesLocked' => $isApproved && Tenant::hasUnsettledBalance($user->id),
+            // Services nav: shown only during an active, fully paid stay
+            'servicesAvailable' => Tenant::canUseServices($user->id),
             'badges'         => [
                 'messages'     => $tenant ? DB::table('messages')
                     ->join('conversations', 'conversations.id', '=', 'messages.conversation_id')

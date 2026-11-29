@@ -345,6 +345,8 @@ Route::middleware(['auth', 'admin', 'prevent.back.cache'])->prefix('admin')->nam
 
     // ---------- Data Management ----------
     Route::post('/settings/backup', [SettingsController::class, 'backupDatabase'])->name('settings.backup');
+    Route::get('/settings/backup-state', [SettingsController::class, 'backupState'])->name('settings.backup-state');
+    Route::put('/settings/backup-settings', [SettingsController::class, 'updateBackupSettings'])->name('settings.backup-settings');
 
     Route::get('/settings/backup/{filename}', [SettingsController::class, 'downloadBackup'])
         ->where('filename', '[A-Za-z0-9_\-]+\.sql')

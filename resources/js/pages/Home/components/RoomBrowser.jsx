@@ -73,6 +73,7 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
                     <div className="mb-3 overflow-x-auto -mx-1 px-1">
                         <TypeChips facets={facets} filters={filters} onChange={updateFilters} />
                     </div>
+                    {/* Price slider removed → SearchBox flexes into the freed space */}
                     <div className="flex flex-wrap items-end gap-3">
                         <SearchBox value={filters.search} onChange={(v) => updateFilters({ search: v })} suggestions={suggestions} />
                         <div className="hidden md:flex flex-wrap items-end gap-3">

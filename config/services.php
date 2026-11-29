@@ -66,10 +66,9 @@ return [
         'default_check_out_time' => env('DEFAULT_CHECK_OUT_TIME', '12:00'),
     ],
 
-    'id_verification' => [
-        // ID photos are deleted once the scanner verifies an ID (RA 10173 data
-        // minimisation); set true to keep them for admins anyway
-        'keep_verified_photos' => (bool) env('ID_VERIFICATION_KEEP_PHOTOS', false),
+    'backup' => [
+        // Full path to mysqldump if it is not on PATH (auto-detects XAMPP/Laragon/WAMP)
+        'mysqldump_path' => env('MYSQLDUMP_PATH'),
     ],
 
 ];

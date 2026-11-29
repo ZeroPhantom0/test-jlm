@@ -74,6 +74,8 @@ class RoomCatalogService
             ->groupBy('room_id')
             ->pluck('c', 'room_id');
 
+        $booked = $this->bookedRanges();
+
         return Room::with([
             'virtualTour' => fn ($q) => $q->where('status', 'Published')->with('scenes'),
             'tenants'     => fn ($q) => $q->where('status', 'active')->with(['approvedReservation', 'user']),
@@ -89,12 +91,37 @@ class RoomCatalogService
             ")
             ->orderBy('room_number')
             ->get()
-            ->map(fn (Room $room) => $this->roomCard($room, $myReservations, $currentRoomId)
+            ->map(fn (Room $room) => $this->roomCard($room, $myReservations, $currentRoomId, $booked)
                 + ['reserved_30d' => (int) ($recentBookings[$room->id] ?? 0)])
             ->values();
     }
 
-    public function roomCard(Room $room, Collection $myReservations, ?int $currentRoomId = null): array
+    /**
+     * Dates already taken in whole-room bookings (Solo / Barkada), per room:
+     * [room_id => [['in' => Y-m-d, 'out' => Y-m-d|null], …]] for every Pending /
+     * Approved stay that has not ended. Same overlap rule as the booking
+     * check in TenantReservationController::store (check-out day is free again).
+     */
+    public function bookedRanges(?int $roomId = null): array
+    {
+        return Reservation::query()
+            ->when($roomId, fn ($q) => $q->where('room_id', $roomId))
+            ->whereNotNull('room_id')
+            ->whereNotNull('check_in')
+            ->whereIn('status', ['Pending', 'Approved'])
+            ->where(fn ($q) => $q->whereNull('check_out')
+                ->orWhereDate('check_out', '>', now()->toDateString()))
+            ->orderBy('check_in')
+            ->get(['room_id', 'check_in', 'check_out'])
+            ->groupBy('room_id')
+            ->map(fn ($rows) => $rows->map(fn ($r) => [
+                'in'  => $r->check_in->toDateString(),
+                'out' => $r->check_out?->toDateString(),
+            ])->values()->all())
+            ->all();
+    }
+
+    public function roomCard(Room $room, Collection $myReservations, ?int $currentRoomId = null, ?array $booked = null): array
     {
         $bedSlots = $this->bedSlots($room);
 
@@ -168,6 +195,10 @@ class RoomCatalogService
             'bed_slots'       => $bedSlots,
             // Bedspace is booked per bed; Solo / Barkada rooms are booked whole
             'per_bed'         => $room->room_type === 'Bedspace',
+            // Whole-room types: taken dates, greyed out in the booking calendar
+            'booked_ranges'   => $room->room_type === 'Bedspace'
+                ? []
+                : (($booked ?? $this->bookedRanges($room->id))[$room->id] ?? []),
             'created_at'      => $room->created_at?->toIso8601String(),
             'is_female_only'  => str_contains($room->room_type, 'All Girls'),
             'is_male_only'    => str_contains($room->room_type, 'All Boys'),

@@ -65,7 +65,7 @@
                             <th class="py-3.5 px-5 min-w-37.5">Assigned</th>
                             <th class="py-3.5 px-5 min-w-32.5">Status</th>
                             <th class="py-3.5 px-5 min-w-27.5">Date</th>
-                            <th class="py-3.5 px-5 min-w-20"></th>
+                            <th class="py-3.5 px-5 min-w-20 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="maintenance-tbody" data-paginate>
@@ -100,11 +100,13 @@
                                 <td class="py-4 px-5 text-[13px] text-slate-500">{{ $req->created_at->format('M d, Y') }}
                                 </td>
                                 <td class="py-4 px-5">
-                                    <button data-request-id="{{ $req->id }}"
-                                        data-request='@json($req)'
-                                        class="text-emerald-600 hover:text-emerald-700 text-[13px] font-semibold inline-flex items-center gap-1.5 admin-view-request-btn">
-                                        <i class="fa-regular fa-eye"></i> View
-                                    </button>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" data-request-id="{{ $req->id }}"
+                                            data-request='@json($req)'
+                                            class="action-icon admin-view-request-btn" title="View Details">
+                                            <i class="fa-regular fa-eye"></i>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -193,9 +195,11 @@
                                 <td class="py-4 px-5"><span class="inline-block px-3 py-1 rounded-full text-xs font-semibold ${r.status_class}">${escapeHtml(r.status)}</span></td>
                                 <td class="py-4 px-5 text-[13px] text-slate-500">${escapeHtml(r.date)}</td>
                                 <td class="py-4 px-5">
-                                    <button data-request-id="${r.id}" class="text-emerald-600 hover:text-emerald-700 text-[13px] font-semibold inline-flex items-center gap-1.5 admin-view-request-btn">
-                                        <i class="fa-regular fa-eye"></i> View
-                                    </button>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" data-request-id="${r.id}" class="action-icon admin-view-request-btn" title="View Details">
+                                            <i class="fa-regular fa-eye"></i>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>`;
                                 });

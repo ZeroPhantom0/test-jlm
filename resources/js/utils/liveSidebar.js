@@ -57,16 +57,22 @@ export default function useLiveSidebar(url, initial, subscribe) {
         const local = ["billing:refresh", "reservation:refresh", "reservation:submitted", "sidebar:refresh", "maintenance:refresh", "room-change:refresh", "stay-extension:refresh"];
         local.forEach((e) => window.addEventListener(e, onEvent));
 
-        // Socket reconnected, or tab back in view while the socket is down
+        // Socket reconnected, or tab back in view (events may have been missed
+        // while the tab slept)
         const onReconnect = () => onEvent();
-        const onVisible = () => document.visibilityState === "visible" && window.__liveAvailable !== true && onEvent();
+        const onVisible = () => document.visibilityState === "visible" && onEvent();
         document.addEventListener("echo:connected", onReconnect);
         document.addEventListener("visibilitychange", onVisible);
+        window.addEventListener("focus", onVisible);
 
-        // Fallback while the socket is down (no Pusher / blocked network):
-        // poll so badges and nav state still catch up within ~20s.
+        // Poll: every 20s while the socket is down (no Pusher / blocked
+        // network); every 60s even when live, because some changes are driven
+        // by the clock, not by an event (a stay starting / ending).
+        let ticks = 0;
         const poll = setInterval(() => {
-            if (document.visibilityState === "visible" && window.__liveAvailable !== true) refresh();
+            if (document.visibilityState !== "visible") return;
+            ticks++;
+            if (window.__liveAvailable !== true || ticks % 3 === 0) refresh();
         }, 20000);
 
         return () => {
@@ -76,6 +82,7 @@ export default function useLiveSidebar(url, initial, subscribe) {
             local.forEach((e) => window.removeEventListener(e, onEvent));
             document.removeEventListener("echo:connected", onReconnect);
             document.removeEventListener("visibilitychange", onVisible);
+            window.removeEventListener("focus", onVisible);
         };
     }, [refresh, subscribe]);
 

@@ -67,7 +67,7 @@
                             <th class="py-3 px-4">Balance</th>
                             <th class="py-3 px-4">Due Date</th>
                             <th class="py-3 px-4">Status</th>
-                            <th class="py-3 px-4">Actions</th>
+                            <th class="py-3 px-4 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="billing-tbody" data-paginate data-pager-reset="#billing-status-filter">
@@ -99,7 +99,7 @@
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <div class="flex items-center gap-1">
+                                    <div class="flex items-center justify-end gap-1">
                                         @if ($inv->status === 'Pending')
                                             <i class="fa-regular fa-circle-check action-icon action-icon--success icon-verify"
                                                 title="Verify Payment" data-tn="{{ $inv->transaction_no }}"></i>
@@ -226,7 +226,7 @@
                                         </span>
                                     </td>
                                     <td class="py-3.5 px-4">
-                                        <div class="flex items-center gap-1">
+                                        <div class="flex items-center justify-end gap-1">
                                             ${inv.status === 'Pending' ? `
                                                 <i class="fa-regular fa-circle-check action-icon action-icon--success icon-verify" title="Verify Payment" data-tn="${inv.transaction_no}"></i>
                                                 <i class="fa-regular fa-circle-xmark action-icon action-icon--reject icon-reject" title="Reject Payment" data-tn="${inv.transaction_no}"></i>

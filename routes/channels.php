@@ -11,6 +11,7 @@ Broadcast::channel('admin.services',      fn ($user) => $user && $user->isAdmin(
 Broadcast::channel('admin.announcements', fn ($user) => $user && $user->isAdmin());
 Broadcast::channel('admin.messages',      fn ($user) => $user && $user->isAdmin());
 Broadcast::channel('admin.tenants',       fn ($user) => $user && $user->isAdmin());
+Broadcast::channel('admin.backups',       fn ($user) => $user && $user->isAdmin());
 
 // ── Tenant-wide channels ──
 Broadcast::channel('tenant.reservations',  fn ($user) => $user && $user->isTenant());

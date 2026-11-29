@@ -74,8 +74,10 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
     return (
         <div className="fixed inset-0 z-[1200]" role="dialog" aria-modal="true" aria-labelledby="room-drawer-title">
             <div className="absolute inset-0 bg-[#001d4c]/55 backdrop-blur-sm rb-fade-in" onClick={onClose} />
+            {/* Bottom sheet on phones, centered modal from md up */}
+            <div className="absolute inset-0 flex items-end md:items-center justify-center md:p-6 pointer-events-none">
             <div ref={panelRef}
-                className="rb-panel absolute bottom-0 left-0 right-0 max-h-[92dvh] rounded-t-2xl md:rounded-none md:top-0 md:left-auto md:w-[480px] md:max-h-none bg-white flex flex-col shadow-2xl overflow-hidden">
+                className="rb-panel pointer-events-auto w-full max-h-[92dvh] rounded-t-2xl md:w-[640px] md:max-w-full md:max-h-[min(880px,calc(100dvh-3rem))] md:rounded-2xl bg-white flex flex-col shadow-2xl overflow-hidden">
                 <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100">
                     <div className="min-w-0">
                         <h2 id="room-drawer-title" className="text-[19px] font-extrabold text-[#001d4c]">{room.name}</h2>
@@ -90,14 +92,22 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                 <div className="flex-1 overflow-y-auto">
                     {/* Gallery */}
                     <div className="p-5 pb-0">
-                        <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-200 to-orange-50">
+                        <div className="group relative aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-200 to-orange-50">
                             <img key={gallery[img]} src={gallery[img]} alt={`Room ${room.num}, photo ${img + 1} of ${gallery.length}`}
-                                className="absolute inset-0 w-full h-full object-cover rb-fade-in" />
+                                className={cx("absolute inset-0 w-full h-full object-cover rb-fade-in transition-transform duration-500", room.tourId && "group-hover:scale-[1.03]")} />
                             {room.tourId && (
-                                <a href={tourHref(room.tourId)}
-                                    className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-[#001d4c]/85 hover:bg-[#001d4c] text-white px-4 h-11 text-[13px] font-bold backdrop-blur focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                                    <i className="fa-solid fa-vr-cardboard" aria-hidden="true" /> Take the 360° tour
-                                </a>
+                                <>
+                                    {/* The whole photo opens the 360° tour */}
+                                    <a href={tourHref(room.tourId)} aria-label={`Open the 360° tour of Room ${room.num}`}
+                                        className="absolute inset-0 z-[1] flex items-center justify-center bg-[#001d4c]/0 hover:bg-[#001d4c]/25 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-[#FF8A1F]">
+                                        <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-2 rounded-full bg-white/95 text-[#001d4c] px-4 h-10 text-[13px] font-bold shadow-lg" aria-hidden="true">
+                                            <i className="fa-solid fa-expand" /> Open 360° view
+                                        </span>
+                                    </a>
+                                    <span className="pointer-events-none absolute bottom-3 left-3 z-[2] inline-flex items-center gap-2 rounded-full bg-[#001d4c]/85 text-white px-4 h-11 text-[13px] font-bold backdrop-blur" aria-hidden="true">
+                                        <i className="fa-solid fa-vr-cardboard" /> Take the 360° tour
+                                    </span>
+                                </>
                             )}
                         </div>
                         {gallery.length > 1 && (
@@ -194,6 +204,7 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                             : "You'll pick your dates and upload your GCash payment proof (50% or full). The admin verifies it before your stay is confirmed."}
                     </p>
                 </div>
+            </div>
             </div>
         </div>
     );

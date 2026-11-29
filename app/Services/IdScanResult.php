@@ -63,13 +63,6 @@ final class IdScanResult
         session()->forget(self::KEY);
     }
 
-    /** Keep the ID photo (front)? Only when it still needs a human to look at it. */
-    public static function keepPhotos(?array $scan): bool
-    {
-        return ($scan['status'] ?? null) !== 'verified'
-            || config('services.id_verification.keep_verified_photos');
-    }
-
     /** identity_verifications columns for a submit with this scan result. */
     public static function attributes(?array $scan): array
     {

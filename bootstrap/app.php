@@ -46,6 +46,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Remaining-balance SMS reminders / payment-policy cancellations
         $schedule->command('billing:balance-reminders')->everyMinute()->withoutOverlapping();
+
+        // Automatic database backups: on/off, frequency and retention are set in
+        // Admin → Settings → Data Management (re-read on every scheduler tick)
+        if ($cron = \App\Services\DatabaseBackup::cron()) {
+            $schedule->command('backup:database --auto')->cron($cron)->withoutOverlapping(60);
+        }
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

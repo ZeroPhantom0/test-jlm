@@ -155,8 +155,11 @@ export function useMinuteTick() {
     }, []);
 }
 
-/** 360° virtual tour link (public tour viewer, returns to Home). */
+/**
+ * 360° virtual tour link (public tour viewer). Its Back button returns to the
+ * room browser (#browse-rooms), where the tour was opened, not the top of Home.
+ */
 export function tourHref(tourId) {
-    const from = window.location.pathname + window.location.search;
+    const from = window.location.pathname + window.location.search + "#browse-rooms";
     return `/tour/${tourId}?from=${encodeURIComponent(from)}`;
 }

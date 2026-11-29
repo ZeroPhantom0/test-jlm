@@ -289,6 +289,155 @@
 
                 {{-- DATA MANAGEMENT --}}
                 <div class="settings-panel hidden" data-panel="data">
+                    {{-- BACKUP DATABASE --}}
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 mb-6">
+                        <h3 class="text-base font-bold text-slate-900 mb-1">Backup Database</h3>
+                        <p class="text-[12.5px] text-slate-500 pb-5 mb-5 border-b border-slate-200">
+                            Create and manage database snapshots to protect your data</p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-5">
+                            {{-- Manual backup: one click takes a snapshot right now --}}
+                            <form action="{{ route('admin.settings.backup') }}" method="POST" id="backup-now-form" class="h-full">
+                                @csrf
+                                <button type="submit" id="backup-now-btn" title="Take a manual backup now"
+                                    class="group w-full h-full min-h-[76px] bg-[#02122b] hover:bg-[#092042] hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70 disabled:cursor-wait disabled:translate-y-0 text-white rounded-xl px-4 py-4 flex items-center gap-3.5 text-left transition">
+                                    <i id="backup-now-icon" class="fa-regular fa-hard-drive text-[17px] shrink-0"></i>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block text-[14px] font-semibold" id="backup-now-label">Backup Now</span>
+                                        <span class="block text-[12px] text-white/70">Manual snapshot</span>
+                                    </span>
+                                    <i class="fa-solid fa-arrow-right text-[12px] text-white/60 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"></i>
+                                </button>
+                            </form>
+
+                            <div class="min-h-[76px] bg-amber-50 border border-amber-300 rounded-xl px-4 py-4 flex items-center gap-3.5">
+                                <i class="fa-regular fa-circle-check text-[17px] text-amber-500 shrink-0"></i>
+                                <div class="min-w-0">
+                                    <div class="text-[14px] font-semibold text-amber-600">Last Backup</div>
+                                    <div class="text-[12px] text-amber-500 truncate" id="backup-last">
+                                        {{ $backupSummary['last'] ?? 'No backups yet' }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="min-h-[76px] bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 flex items-center gap-3.5">
+                                <i class="fa-solid fa-database text-[17px] text-slate-500 shrink-0"></i>
+                                <div class="min-w-0">
+                                    <div class="text-[14px] font-semibold text-slate-900">Total Backups</div>
+                                    <div class="text-[12px] text-slate-500" id="backup-total">
+                                        {{ $backupSummary['count'] }} {{ Str::plural('snapshot', $backupSummary['count']) }} &bull; {{ $backupSummary['total_label'] }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form id="backup-settings-form" data-settings-save data-url="{{ route('admin.settings.backup-settings') }}">
+                            <div class="border border-slate-200 rounded-xl px-5 py-4 mb-6">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-[14px] font-bold text-slate-900">Automatic Backups</div>
+                                        <div class="text-[12px] text-slate-500">Schedule regular database snapshots</div>
+                                    </div>
+                                    <label class="relative inline-flex items-center w-11 h-6 cursor-pointer shrink-0">
+                                        <input type="checkbox" name="auto_enabled" id="backup-auto-toggle"
+                                            @checked($backupSettings['auto_enabled']) class="peer sr-only">
+                                        <span class="absolute inset-0 bg-slate-200 rounded-full transition peer-checked:bg-emerald-500"></span>
+                                        <span class="absolute left-[2px] top-[2px] bg-white w-5 h-5 rounded-full shadow transition-transform peer-checked:translate-x-5"></span>
+                                    </label>
+                                </div>
+
+                                <div id="backup-auto-options"
+                                    class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100 {{ $backupSettings['auto_enabled'] ? '' : 'hidden' }}">
+                                    <div>
+                                        <label for="backup-frequency" class="block text-[12.5px] font-medium text-slate-800 mb-1.5">Frequency</label>
+                                        <select id="backup-frequency" name="frequency"
+                                            class="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-slate-400 bg-white">
+                                            @foreach (\App\Services\DatabaseBackup::FREQUENCIES as $key => [$label])
+                                                <option value="{{ $key }}" @selected($backupSettings['frequency'] === $key)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="backup-retention" class="block text-[12.5px] font-medium text-slate-800 mb-1.5">Retention Period</label>
+                                        <select id="backup-retention" name="retention_days"
+                                            class="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-slate-400 bg-white">
+                                            @foreach (\App\Services\DatabaseBackup::RETENTIONS as $days => $label)
+                                                <option value="{{ $days }}" @selected($backupSettings['retention_days'] === $days)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <h4 class="text-[14px] font-bold text-slate-900 mb-3">Recent Backups</h4>
+                            <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                                <table class="w-full min-w-[560px] text-left">
+                                    <thead class="bg-slate-50 border-b border-slate-200">
+                                        <tr class="text-[11.5px] font-semibold text-slate-500 uppercase tracking-wide">
+                                            <th class="px-5 py-3">File</th>
+                                            <th class="px-3 py-3">Date</th>
+                                            <th class="px-3 py-3">Size</th>
+                                            <th class="px-3 py-3">Status</th>
+                                            <th class="px-3 py-3">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-200" id="backup-tbody" data-url="{{ route('admin.settings.backup-state') }}">
+                                        @forelse ($backups as $b)
+                                            <tr class="text-[13px]">
+                                                <td class="px-5 py-4">
+                                                    <div class="flex items-center gap-3 min-w-0">
+                                                        <i class="fa-regular fa-hard-drive text-slate-400 shrink-0"></i>
+                                                        <div class="min-w-0">
+                                                            <div class="font-medium text-slate-900 truncate max-w-[200px]" title="{{ $b['name'] }}">{{ $b['name'] }}</div>
+                                                            <div class="text-[12px] text-slate-400">{{ $b['type'] === 'auto' ? 'Auto' : 'Manual' }}</div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="px-3 py-4 text-slate-500 leading-snug">{{ $b['date'] }}<br>{{ $b['time'] }}</td>
+                                                <td class="px-3 py-4 text-slate-500">{{ $b['size_label'] }}</td>
+                                                <td class="px-3 py-4">
+                                                    @if ($b['status'] === 'success')
+                                                        <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-600 text-[12px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap">
+                                                            <i class="fa-regular fa-circle-check"></i> Success
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-flex items-center gap-1.5 bg-rose-50 text-rose-600 text-[12px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
+                                                            @if (!empty($b['error'])) title="{{ $b['error'] }}" @endif>
+                                                            <i class="fa-solid fa-triangle-exclamation"></i> Failed
+                                                        </span>
+                                                    @endif
+                                                </td>
+                                                <td class="px-3 py-4">
+                                                    @if ($b['downloadable'])
+                                                        <a href="{{ route('admin.settings.download-backup', $b['name']) }}"
+                                                            class="inline-flex items-center gap-1.5 text-emerald-600 hover:text-emerald-700 font-medium whitespace-nowrap">
+                                                            <i class="fa-solid fa-download"></i> Download
+                                                        </a>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="5" class="px-5 py-8 text-center text-[13px] text-slate-400">
+                                                    <i class="fa-regular fa-hard-drive text-xl block mb-2"></i>
+                                                    No backups yet. Click <span class="font-semibold text-slate-600">Backup Now</span> to create one.
+                                                </td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="flex items-center justify-end gap-3 mt-6">
+                                <span class="settings-save-status text-[12px]" aria-live="polite"></span>
+                                <button type="submit"
+                                    class="bg-[#02122b] hover:bg-[#092042] disabled:opacity-60 text-white px-5 py-2.5 rounded-lg text-[13px] font-semibold inline-flex items-center gap-2 transition">
+                                    <i class="fa-regular fa-floppy-disk"></i> Save Backup Settings
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 mb-6">
                         <h3 class="text-base font-bold text-slate-900 mb-1">Export System Data</h3>
                         <p class="text-[12.5px] text-slate-500 mb-5">Download records for reporting, compliance, or
@@ -570,6 +719,106 @@
             });
 
             updateArchiveCount();
+
+            // 6. BACKUP DATABASE
+            const autoToggle = document.getElementById('backup-auto-toggle');
+            const autoOptions = document.getElementById('backup-auto-options');
+            if (autoToggle && autoOptions) {
+                autoToggle.addEventListener('change', () => {
+                    autoOptions.classList.toggle('hidden', !autoToggle.checked);
+                });
+            }
+
+            // Live backup list: a manual / automatic backup finishing anywhere
+            // (scheduler, another admin) refreshes the stats and the table
+            const backupTbody = document.getElementById('backup-tbody');
+            if (backupTbody) {
+                const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[c]));
+
+                const rowHtml = (b) => `
+                    <tr class="text-[13px]">
+                        <td class="px-5 py-4">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <i class="fa-regular fa-hard-drive text-slate-400 shrink-0"></i>
+                                <div class="min-w-0">
+                                    <div class="font-medium text-slate-900 truncate max-w-[200px]" title="${esc(b.name)}">${esc(b.name)}</div>
+                                    <div class="text-[12px] text-slate-400">${b.type === 'auto' ? 'Auto' : 'Manual'}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-3 py-4 text-slate-500 leading-snug">${esc(b.date)}<br>${esc(b.time)}</td>
+                        <td class="px-3 py-4 text-slate-500">${esc(b.size_label)}</td>
+                        <td class="px-3 py-4">
+                            ${b.status === 'success'
+                                ? `<span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-600 text-[12px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"><i class="fa-regular fa-circle-check"></i> Success</span>`
+                                : `<span class="inline-flex items-center gap-1.5 bg-rose-50 text-rose-600 text-[12px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap" ${b.error ? `title="${esc(b.error)}"` : ''}><i class="fa-solid fa-triangle-exclamation"></i> Failed</span>`}
+                        </td>
+                        <td class="px-3 py-4">
+                            ${b.download_url ? `<a href="${esc(b.download_url)}" class="inline-flex items-center gap-1.5 text-emerald-600 hover:text-emerald-700 font-medium whitespace-nowrap"><i class="fa-solid fa-download"></i> Download</a>` : ''}
+                        </td>
+                    </tr>`;
+
+                const emptyHtml = `
+                    <tr><td colspan="5" class="px-5 py-8 text-center text-[13px] text-slate-400">
+                        <i class="fa-regular fa-hard-drive text-xl block mb-2"></i>
+                        No backups yet. Click <span class="font-semibold text-slate-600">Backup Now</span> to create one.
+                    </td></tr>`;
+
+                let inFlight = false;
+                const refreshBackups = async () => {
+                    if (inFlight) return;
+                    inFlight = true;
+                    try {
+                        const res = await fetch(backupTbody.dataset.url, {
+                            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            credentials: 'same-origin',
+                        });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        const s = data.summary || {};
+                        const last = document.getElementById('backup-last');
+                        const total = document.getElementById('backup-total');
+                        if (last) last.textContent = s.last || 'No backups yet';
+                        if (total) total.textContent = `${s.count} ${s.count === 1 ? 'snapshot' : 'snapshots'} • ${s.total_label}`;
+                        backupTbody.innerHTML = (data.backups || []).length
+                            ? data.backups.map(rowHtml).join('')
+                            : emptyHtml;
+                    } catch (_) {
+                        // best-effort
+                    } finally {
+                        inFlight = false;
+                    }
+                };
+
+                let timer;
+                const onEvent = () => { clearTimeout(timer); timer = setTimeout(refreshBackups, 300); };
+                // Echo is set up by the app bundle (a deferred module) → subscribe once it ran
+                const subscribe = () => { try { window.LiveAdminChannels?.backups?.(onEvent); } catch (_) {} };
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', subscribe);
+                else subscribe();
+                document.addEventListener('echo:connected', onEvent);
+                // Fallback: the socket is down, or a scheduled backup ran while away
+                setInterval(() => {
+                    if (document.visibilityState === 'visible' && window.__liveAvailable !== true) refreshBackups();
+                }, 20000);
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') onEvent();
+                });
+            }
+
+            const backupForm = document.getElementById('backup-now-form');
+            if (backupForm) {
+                backupForm.addEventListener('submit', () => {
+                    const btn = document.getElementById('backup-now-btn');
+                    const icon = document.getElementById('backup-now-icon');
+                    const label = document.getElementById('backup-now-label');
+                    if (btn) btn.disabled = true;
+                    if (icon) icon.className = 'fa-solid fa-spinner fa-spin text-[17px] shrink-0';
+                    if (label) label.textContent = 'Backing up…';
+                });
+            }
         })();
     </script>
 @endpush

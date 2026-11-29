@@ -327,7 +327,7 @@ export default function TenantsModals() {
                                                     {tenant.id_number_masked && (
                                                         <span className="text-[10.5px] text-emerald-700">ID {tenant.id_number_masked}</span>
                                                     )}
-                                                    <span className="text-[10px] text-emerald-600/80 mt-0.5">Photo not kept (RA 10173)</span>
+                                                    <span className="text-[10px] text-emerald-600/80 mt-0.5">No photo on file</span>
                                                 </div>
                                             ) : (
                                                 <span className="text-xs text-slate-400">Not uploaded</span>
@@ -336,15 +336,15 @@ export default function TenantsModals() {
                                     </div>
                                     <div className="flex flex-col gap-1.5">
                                         <div className="text-[10px] font-bold text-slate-500 flex items-center gap-1.5">
-                                            <i className="fa-regular fa-address-card"></i> BACK / SELFIE WITH ID
+                                            <i className="fa-regular fa-address-card"></i> SELFIE WITH ID
                                         </div>
                                         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white h-[120px] flex items-center justify-center">
                                             {tenant.id_back_url ? (
                                                 <a href={tenant.id_back_url} target="_blank" rel="noopener noreferrer" className="w-full h-full block">
-                                                    <img src={tenant.id_back_url} alt="Valid ID (Back)" className="w-full h-full object-cover hover:scale-105 transition" />
+                                                    <img src={tenant.id_back_url} alt="Selfie with ID" className="w-full h-full object-cover hover:scale-105 transition" />
                                                 </a>
                                             ) : (
-                                                <span className="text-xs text-slate-400">Not uploaded</span>
+                                                <span className="text-xs text-slate-400">Not provided (optional)</span>
                                             )}
                                         </div>
                                     </div>
@@ -361,7 +361,7 @@ export default function TenantsModals() {
                                     <p className="text-xs text-emerald-700 mt-1">ID number {tenant.id_number_masked}</p>
                                 )}
                                 <p className="text-[11px] text-emerald-600/80 mt-2">
-                                    The ID photo was not kept, per the Data Privacy Act (RA 10173).
+                                    No ID photo on file for this tenant (verified before photos were saved).
                                 </p>
                             </div>
                         ) : (

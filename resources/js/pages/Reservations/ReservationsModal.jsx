@@ -6,6 +6,7 @@ import ReceiptCheck from "../../components/ReceiptCheck";
 import RefNoInput from "../../components/RefNoInput";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 import { onlyDigits } from '../../utils/numericInput';
+import BookingDatePicker, { ymd } from "../../components/BookingDatePicker";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -359,6 +360,32 @@ export default function ReservationsModal() {
         !isBedspace && (room.name?.includes("Barkada") || room.total_beds >= 4);
     const roomRate = Number(room.price) || 0;
 
+    // Solo / Barkada rooms are booked whole: days another stay holds are greyed
+    // out (same rule as the server check: the check-out day is free again).
+    const bookedRanges = useMemo(
+        () => (isBedspace ? [] : Array.isArray(room.booked_ranges) ? room.booked_ranges : []),
+        [isBedspace, room.booked_ranges],
+    );
+    const isNightBooked = useMemo(
+        () => (d) => bookedRanges.some((b) => b.in <= d && (!b.out || d < b.out)),
+        [bookedRanges],
+    );
+    // Latest possible check-out = the next booking's check-in after ours
+    const maxCheckOutDate = useMemo(() => {
+        if (!form.check_in_date) return null;
+        const next = bookedRanges.map((b) => b.in).filter((d) => d > form.check_in_date).sort()[0];
+        return next || null;
+    }, [bookedRanges, form.check_in_date]);
+    const todayYmd = ymd(new Date());
+    const oneYearOut = (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); return ymd(d); })();
+    const threeYearsOut = (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 3); d.setDate(d.getDate() - 1); return ymd(d); })();
+    const datesOverlapBooking = useMemo(
+        () => !!form.check_in_date && !!form.check_out_date && bookedRanges.some(
+            (b) => b.in < form.check_out_date && (!b.out || b.out > form.check_in_date),
+        ),
+        [bookedRanges, form.check_in_date, form.check_out_date],
+    );
+
     const fixedBeds = form.num_fixed_beds || 0;
     const extraMattresses = form.num_extra_mattresses || 0;
 
@@ -463,7 +490,9 @@ export default function ReservationsModal() {
     const openTour = () => {
         if (!room.tourId) return;
         saveModalState({ showDetails, showReserve, room, form });
-        const from = encodeURIComponent(window.location.pathname);
+        // Back from the tour lands on the room browser, where this was opened
+        const onHome = window.location.pathname.replace(/\/+$/, "") === "/tenants";
+        const from = encodeURIComponent(window.location.pathname + (onHome ? "#browse-rooms" : window.location.hash));
         window.location.href = `/tour/${room.tourId}?from=${from}`;
     };
 
@@ -542,6 +571,11 @@ export default function ReservationsModal() {
         // Run all the standard validations first
         if (!form.check_in_date || !form.check_out_date) {
             alert("Please select both check-in and check-out dates.");
+            return;
+        }
+
+        if (datesOverlapBooking) {
+            alert("This room is already booked for some of those dates. Please pick dates that are not greyed out.");
             return;
         }
 
@@ -913,42 +947,25 @@ export default function ReservationsModal() {
                                         Check-in Date{" "}
                                         <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
-                                        type="date"
+                                    <BookingDatePicker
+                                        ariaLabel="Check-in date"
                                         value={form.check_in_date}
-                                        min={
-                                            new Date()
-                                                .toISOString()
-                                                .split("T")[0]
-                                        }
-                                        onChange={(e) => {
-                                            const value = e.target.value;
-                                            updateField("check_in_date", value);
-                                            if (value) {
-                                                const inD = new Date(
-                                                    value + "T00:00:00",
-                                                );
-                                                inD.setDate(inD.getDate() + 1);
-                                                const yyyy = inD.getFullYear();
-                                                const mm = String(
-                                                    inD.getMonth() + 1,
-                                                ).padStart(2, "0");
-                                                const dd = String(
-                                                    inD.getDate(),
-                                                ).padStart(2, "0");
-                                                const minOut = `${yyyy}-${mm}-${dd}`;
-                                                if (
-                                                    form.check_out_date &&
-                                                    form.check_out_date < minOut
-                                                ) {
-                                                    updateField(
-                                                        "check_out_date",
-                                                        minOut,
-                                                    );
-                                                }
-                                            }
+                                        min={todayYmd}
+                                        max={oneYearOut}
+                                        isDisabled={isNightBooked}
+                                        disabledLabel="Booked"
+                                        onChange={(value) => {
+                                            const inD = new Date(value + "T00:00:00");
+                                            inD.setDate(inD.getDate() + 1);
+                                            const minOut = ymd(inD);
+                                            const nextIn = bookedRanges.map((b) => b.in).filter((d) => d > value).sort()[0];
+                                            setForm((f) => {
+                                                let out = f.check_out_date;
+                                                // Keep check-out only if it still fits before the next booking
+                                                if (out && (out < minOut || (nextIn && out > nextIn))) out = "";
+                                                return { ...f, check_in_date: value, check_out_date: out };
+                                            });
                                         }}
-                                        className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-blue-400"
                                     />
                                 </div>
                                 <div>
@@ -976,17 +993,16 @@ export default function ReservationsModal() {
                                         Check-out Date{" "}
                                         <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
-                                        type="date"
+                                    <BookingDatePicker
+                                        ariaLabel="Check-out date"
                                         value={form.check_out_date}
-                                        min={minCheckOutDate || undefined}
-                                        onChange={(e) =>
-                                            updateField(
-                                                "check_out_date",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-blue-400"
+                                        min={minCheckOutDate || todayYmd}
+                                        max={maxCheckOutDate && maxCheckOutDate < threeYearsOut ? maxCheckOutDate : threeYearsOut}
+                                        isDisabled={(d) => !form.check_in_date && isNightBooked(d)}
+                                        disabledLabel="Booked"
+                                        invalid={datesOverlapBooking}
+                                        placeholder={form.check_in_date ? "Select date" : "Pick check-in first"}
+                                        onChange={(value) => updateField("check_out_date", value)}
                                     />
                                 </div>
                                 <div>
@@ -1022,6 +1038,24 @@ export default function ReservationsModal() {
                                         {minCheckOutDate}
                                     </strong>
                                 </p>
+                            )}
+
+                            {bookedRanges.length > 0 && !datesOverlapBooking && (
+                                <p className="text-[11px] text-slate-400 mt-1 pl-1">
+                                    <i className="fa-regular fa-calendar-xmark mr-1"></i>
+                                    Dates shown in red are already booked for this room.
+                                </p>
+                            )}
+
+                            {datesOverlapBooking && (
+                                <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 mt-2 flex items-start gap-2" role="alert">
+                                    <i className="fa-solid fa-circle-exclamation text-rose-500 mt-0.5"></i>
+                                    <p className="text-[12px] text-rose-700 leading-snug">
+                                        This room is already booked for part of
+                                        these dates. Please choose dates that
+                                        aren&apos;t marked as booked.
+                                    </p>
+                                </div>
                             )}
 
                             {!meets24hMinimum && (

@@ -62,15 +62,12 @@ export default function IdentityVerification({ identity, pendingSignup = false }
     }, [setData]);
 
     const idVerified = scanResult?.status === 'verified' && !!data.id_front;
-    // Selfie holding the ID is required: a new one, or the one already on file
-    const hasSelfie = !!data.id_back || !!identity?.id_back;
-    const canSubmit = idVerified && hasSelfie;
-    const [selfieMissing, setSelfieMissing] = useState(false);
+    // Selfie holding the ID is optional
+    const canSubmit = idVerified;
 
     const handleBackSelected = useCallback((file) => {
         if (!file) return;
         setData('id_back', file);
-        setSelfieMissing(false);
         if (backPreview && backPreview.startsWith('blob:')) URL.revokeObjectURL(backPreview);
         setBackPreview(URL.createObjectURL(file));
     }, [backPreview, setData]);
@@ -105,7 +102,6 @@ export default function IdentityVerification({ identity, pendingSignup = false }
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (!hasSelfie) setSelfieMissing(true);
         if (!canSubmit) return;
         post('/identity-verification', {
             forceFormData: true,
@@ -263,17 +259,20 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                             {errors.id_front && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.id_front}</p>}
                         </div>
 
-                        {/* SELFIE WITH ID (required, kept for admins) */}
+                        {/* SELFIE WITH ID (optional, kept for admins) */}
                         <div className="identity-form-group">
-                            <label id="selfie-label">Upload a Selfie with the ID *</label>
+                            <label id="selfie-label">
+                                Upload a Selfie with the ID{' '}
+                                <span style={{ fontWeight: 400, color: '#64748b' }}>(optional)</span>
+                            </label>
                             <button
                                 type="button"
                                 className="upload-box"
                                 onClick={() => openChooser('back')}
                                 aria-labelledby="selfie-label"
-                                aria-invalid={selfieMissing || !!errors.id_back}
-                                aria-describedby={selfieMissing || errors.id_back ? 'selfie-error' : undefined}
-                                style={selfieMissing || errors.id_back ? { borderColor: '#e11d48' } : undefined}
+                                aria-invalid={!!errors.id_back}
+                                aria-describedby={errors.id_back ? 'selfie-error' : undefined}
+                                style={errors.id_back ? { borderColor: '#e11d48' } : undefined}
                             >
                                 {backPreview ? (
                                     <img src={backPreview} alt="Selfie with ID preview" className="upload-preview-img" />
@@ -315,9 +314,9 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                                     </button>
                                 </p>
                             )}
-                            {(errors.id_back || selfieMissing) && (
+                            {errors.id_back && (
                                 <p id="selfie-error" style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>
-                                    {errors.id_back || 'Please upload a selfie of you holding your ID.'}
+                                    {errors.id_back}
                                 </p>
                             )}
                         </div>
@@ -326,10 +325,9 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                         <div className="security-notice">
                             <i className="bi bi-exclamation-circle"></i>
                             <p>
-                                Your ID photo is read securely to check it. Once it is verified,
-                                we keep only your encrypted ID number, not the ID photo.
-                                Your selfie with the ID is kept securely so our staff can
-                                confirm the ID is yours. We never share either with third parties.
+                                Your ID photo (and your selfie with the ID, if you add one) is
+                                stored securely so our staff can review it and confirm the ID
+                                is yours. We never share them with third parties.
                             </p>
                         </div>
 
@@ -385,7 +383,7 @@ export default function IdentityVerification({ identity, pendingSignup = false }
                                 type="submit"
                                 className="submit-finish-btn"
                                 disabled={processing || !idVerified}
-                                title={!idVerified ? 'Scan and verify your ID first' : !hasSelfie ? 'Upload a selfie with your ID first' : undefined}
+                                title={!idVerified ? 'Scan and verify your ID first' : undefined}
                                 style={{
                                     opacity: processing || !canSubmit ? 0.55 : 1,
                                     cursor: processing ? 'wait' : canSubmit ? 'pointer' : 'not-allowed',

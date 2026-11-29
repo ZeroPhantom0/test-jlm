@@ -18,13 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Codesmiths\LaravelOcrSpace\Facades\OcrSpace;
-use Codesmiths\LaravelOcrSpace\OcrSpaceOptions;
-use Codesmiths\LaravelOcrSpace\Enums\Language;
-use Codesmiths\LaravelOcrSpace\Enums\OcrSpaceEngine;
 
 class TenantReservationController extends Controller
 {
@@ -35,37 +30,90 @@ class TenantReservationController extends Controller
 
         $allMyReservations = $this->allMyReservations($user);
 
-        // PASS CURRENT ROOM ID TO PREVENT RESERVING IT AGAIN
-        $rooms = $this->buildRoomCards($allMyReservations, $this->currentRoomId($tenant));
-
         return view('tenants.reservations', [
             'tenant'         => $tenant,
             'myReservations' => $this->buildReservationCards($allMyReservations),
             'bills'          => app(TenantHomeService::class)->outstandingBills($user),
             'reservations'   => $this->reservationsForReact($allMyReservations),
-            'rooms'          => $rooms,
+            'roomInfo'       => $this->roomInfo($user),
         ]);
+    }
+
+    /**
+     * "Room Information" card: the room of the tenant's active stay (current
+     * or upcoming, see Tenant::activeStay), or null when they have none.
+     */
+    private function roomInfo($user): ?array
+    {
+        $stay = Tenant::activeStay($user->id);
+        if (! $stay) {
+            return null;
+        }
+
+        $stay->loadMissing('room.virtualTour');
+        $room = $stay->room;
+        $tour = $room?->virtualTour?->status === 'Published' ? $room->virtualTour : null;
+
+        $checkIn  = $stay->checkInAt();
+        $checkOut = $stay->checkOutAt();
+        $started  = $stay->hasStarted();
+
+        // Stay progress (by calendar day)
+        $totalDays = $stay->check_in && $stay->check_out
+            ? max(1, (int) $stay->check_in->diffInDays($stay->check_out))
+            : null;
+        $dayNow = $started && $stay->check_in
+            ? min($totalDays ?? PHP_INT_MAX, (int) $stay->check_in->copy()->startOfDay()->diffInDays(now()->startOfDay()) + 1)
+            : 0;
+
+        $balance = $stay->balanceDue();
+
+        return [
+            'title'       => $room ? $room->room_type . ' – Room ' . $room->room_number : ($stay->desired_room ?: 'Your room'),
+            'reference'   => $stay->reference_no,
+            'roomNumber'  => $room?->room_number ?? $stay->desired_room,
+            'roomType'    => $room?->room_type,
+            'floor'       => $room?->floor,
+            'bed'         => $stay->room_bed_id,
+            'capacity'    => $room?->total_beds,
+            'dailyRent'   => $room ? (float) $room->daily_rent : null,
+            'img'         => $room ? \App\Services\RoomCatalogService::tourImage($tour) : null,
+            'tourUrl'     => $tour ? route('tour.viewer', ['virtualTour' => $tour->id, 'from' => '/tenants/reservations']) : null,
+            'phase'       => $started ? 'current' : 'upcoming',
+            'checkInDate'   => $checkIn?->format('D, M j, Y'),
+            'checkInTime'   => $checkIn?->format('g:i A'),
+            'checkOutDate'  => $checkOut?->format('D, M j, Y'),
+            'checkOutTime'  => $checkOut?->format('g:i A'),
+            'totalDays'   => $totalDays,
+            'dayNow'      => $dayNow,
+            'progress'    => $totalDays ? (int) round(min(1, $dayNow / $totalDays) * 100) : 0,
+            // "in 3 days" / "in 5 hours"
+            'untilCheckIn'  => ! $started && $checkIn ? $checkIn->diffForHumans(['parts' => 1, 'syntax' => \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW]) : null,
+            'untilCheckOut' => $started && $checkOut ? $checkOut->diffForHumans(['parts' => 1, 'syntax' => \Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW]) : null,
+            'total'       => (float) $stay->total_charges,
+            'paid'        => $stay->amountPaid(),
+            'balance'     => $balance,
+            'servicesAvailable' => Tenant::canUseServices($user->id),
+        ];
     }
 
     public function data()
     {
-        $user   = Auth::user();
-        $tenant = Tenant::where('user_id', $user->id)->first();
+        $user = Auth::user();
 
         $allMyReservations = $this->allMyReservations($user);
 
-        // PASS CURRENT ROOM ID
-        $rooms = $this->buildRoomCards($allMyReservations, $this->currentRoomId($tenant));
-
         // "My Reservations" is rendered by the same Blade partial as the page
+        $bills = app(TenantHomeService::class)->outstandingBills($user);
         $myReservationsHtml = view('tenants.partials.my-reservations', [
             'myReservations' => $this->buildReservationCards($allMyReservations),
-            'bills'          => app(TenantHomeService::class)->outstandingBills($user),
+            'bills'          => $bills,
         ])->render();
 
         return response()->json([
+            'noticeHtml'         => view('tenants.partials.reservation-notice', ['bills' => $bills])->render(),
             'myReservationsHtml' => $myReservationsHtml,
-            'rooms'              => $rooms,
+            'roomInfoHtml'       => view('tenants.partials.room-information', ['roomInfo' => $this->roomInfo($user)])->render(),
             'reservations'       => $this->reservationsForReact($allMyReservations),
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
@@ -149,22 +197,7 @@ class TenantReservationController extends Controller
             })->values();
     }
 
-    /**
-     * The tenant's room only counts as "Current Room" while they're active
-     * on an Approved stay that hasn't passed check-out yet. An expired /
-     * cancelled stay must not keep blocking (or labelling) the room.
-     */
-    private function currentRoomId(?Tenant $tenant): ?int
-    {
-        return app(\App\Services\RoomCatalogService::class)->currentRoomId($tenant);
-    }
-
-    /** Room cards are built by the shared catalog so the dashboard browser matches this page. */
-    private function buildRoomCards($myReservations, ?int $currentRoomId = null)
-    {
-        return app(\App\Services\RoomCatalogService::class)->roomCards(collect($myReservations), $currentRoomId);
-    }
-
+    /** Valid bed slots for a Bedspace room (used when validating a booking). */
     private function buildBedSlots(Room $room): array
     {
         return app(\App\Services\RoomCatalogService::class)->bedSlots($room);

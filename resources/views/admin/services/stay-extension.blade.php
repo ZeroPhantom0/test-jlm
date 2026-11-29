@@ -60,7 +60,7 @@
                             <th class="py-3.5 px-5">Requested End</th>
                             <th class="py-3.5 px-5">Extension</th>
                             <th class="py-3.5 px-5">Status</th>
-                            <th class="py-3.5 px-5"></th>
+                            <th class="py-3.5 px-5 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="stay-extension-tbody" data-paginate>

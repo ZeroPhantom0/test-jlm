@@ -21,6 +21,11 @@ class TenantController extends Controller
                 'approvedReservation',
             ])
             ->whereNull('removed_at')
+            // Tenants with a room always first (by room number), then the rest newest first
+            ->orderByRaw('room_id IS NULL')
+            ->orderBy(
+                \App\Models\Room::select('room_number')->whereColumn('rooms.id', 'tenants.room_id')->limit(1)
+            )
             ->orderByDesc('created_at')
             ->get();
 

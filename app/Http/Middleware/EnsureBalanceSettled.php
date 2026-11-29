@@ -17,15 +17,28 @@ class EnsureBalanceSettled
     public const MESSAGE = 'Services are unavailable while you have a remaining balance. '
         . 'Please settle your balance in full to access Maintenance, Room Change and Stay Extension.';
 
+    public const NO_STAY_MESSAGE = 'Services are available during an active stay. '
+        . 'Reserve a room to use Maintenance, Room Change and Stay Extension.';
+
+    /** Same rule as the navbar (Tenant::canUseServices). */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user() && Tenant::hasUnsettledBalance($request->user()->id)) {
+        $userId = $request->user()?->id;
+
+        $message = match (true) {
+            ! $userId                              => null,
+            Tenant::activeStay($userId) === null   => self::NO_STAY_MESSAGE,
+            Tenant::hasUnsettledBalance($userId)   => self::MESSAGE,
+            default                                => null,
+        };
+
+        if ($message) {
             if ($request->expectsJson() || $request->ajax()) {
-                return response()->json(['message' => self::MESSAGE], 403);
+                return response()->json(['message' => $message], 403);
             }
 
             // Bills are settled from the Reservations page (Pay Now)
-            return redirect()->route('tenants.reservations')->with('error', self::MESSAGE);
+            return redirect()->route('tenants.reservations')->with('error', $message);
         }
 
         return $next($request);

@@ -493,7 +493,14 @@ input::-webkit-strong-password-auto-fill-button {
        Works on <i>, <button> and <a>; keep each page's JS hook class.
        ============================================================ */
     .action-icon {
+        /* On <i class="fa-… action-icon"> Font Awesome's own (unlayered)
+           `display: var(--fa-display, inline-block)` beats this layer, which
+           left the glyph in the top-left corner of the hover box. Setting
+           its variable keeps the glyph centred. */
+        --fa-display: inline-flex;
         display: inline-flex;
+        text-align: center;
+        vertical-align: middle;
         align-items: center;
         justify-content: center;
         width: 2rem;

@@ -149,11 +149,8 @@ class TenantHomeService
 
         $prices = $available->pluck('price');
 
-        // Same rule as the Room Change page: an Approved reservation for the current room
-        $canChangeRoom = $currentRoomId !== null && Reservation::where('user_id', $user->id)
-            ->where('status', 'Approved')
-            ->where('room_id', $tenant->room_id)
-            ->exists();
+        // Same rule as the navbar and the Services routes (Tenant::canUseServices)
+        $canChangeRoom  = $currentRoomId !== null && Tenant::activeStay($user->id) !== null;
         $servicesLocked = $canChangeRoom && Tenant::hasUnsettledBalance($user->id);
 
         return [

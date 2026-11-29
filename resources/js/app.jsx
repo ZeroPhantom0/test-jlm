@@ -158,6 +158,12 @@ import AdminSidebar from "./components/AdminSidebar";
                 ch.listen(".tenant.updated", handler);
                 return () => ch.stopListening(".tenant.updated", handler);
             },
+            // Database backups taken / failed / pruned / settings saved (BackupsUpdated)
+            backups: (handler) => {
+                const ch = window.Echo.private("admin.backups");
+                ch.listen(".backups.updated", handler);
+                return () => ch.stopListening(".backups.updated", handler);
+            },
             // Any room saved — status, price, beds, tour (PublicRoomsUpdated)
             rooms: (handler) => {
                 const ch = window.Echo.channel("public.rooms");

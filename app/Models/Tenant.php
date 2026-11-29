@@ -88,46 +88,55 @@ class Tenant extends Model
     }
 
     /**
-     * Does the user still owe money in Billing (an Unpaid / Partial /
-     * Pending / Overdue invoice with a balance left)?
+     * The stay the tenant's Services belong to: their approved reservation
+     * while it is still Approved and its check-out has not passed (current or
+     * upcoming). Null once it expired / was cancelled — approved_reservation_id
+     * is kept after a stay ends, so it alone does not mean "has a room".
+     */
+    public static function activeStay(?int $userId = null): ?Reservation
+    {
+        $userId ??= Auth::id();
+        if (! $userId) {
+            return null;
+        }
+
+        $stay = static::with('approvedReservation')->where('user_id', $userId)->first()?->approvedReservation;
+
+        return $stay && $stay->status === 'Approved' && ! $stay->isStayOver() ? $stay : null;
+    }
+
+    /**
+     * Does the user still have to pay something? Uses the exact list the
+     * tenant sees under "bills to settle" (TenantHomeService::outstandingBills):
+     * unpaid / partial / overdue invoices plus the remaining balance of the
+     * approved stay that is not invoiced yet. Bills of cancelled / rejected
+     * reservations are not owed.
      *
-     * Invoices of cancelled / rejected reservations are ignored: those
-     * balances are forfeited and Billing no longer collects them.
-     * Used to lock the Services pages until the balance is settled.
+     * A bill whose full payment was sent and is waiting for the admin to
+     * verify it counts as paid (Pay Now always sends the whole balance). If
+     * the admin rejects that payment the bill is unpaid again, and Services
+     * lock again live.
      */
     public static function hasUnsettledBalance(?int $userId = null): bool
     {
         $userId ??= Auth::id();
-        if (! $userId) {
+        $user = $userId ? User::find($userId) : null;
+        if (! $user) {
             return false;
         }
 
-        $tenantId = static::where('user_id', $userId)->value('id');
-        if (! $tenantId) {
-            return false;
-        }
+        return collect(app(\App\Services\TenantHomeService::class)->outstandingBills($user))
+            ->contains(fn ($bill) => $bill['status'] !== 'Pending' && (float) $bill['balance'] > 0.005);
+    }
 
-        $invoices = \App\Models\Invoice::where('tenant_id', $tenantId)
-            ->whereIn('status', ['Unpaid', 'Partial', 'Pending', 'Overdue'])
-            ->where('balance', '>', 0.005)
-            ->get(['id', 'description']);
-
-        if ($invoices->isEmpty()) {
-            return false;
-        }
-
-        $closedRefs = \App\Models\Reservation::where('user_id', $userId)
-            ->whereIn('status', ['Cancelled', 'Rejected'])
-            ->pluck('reference_no')->filter()->all();
-
-        return $invoices->contains(function ($inv) use ($closedRefs) {
-            foreach ($closedRefs as $ref) {
-                if (preg_match('/' . preg_quote($ref, '/') . '(?!\d)/', (string) $inv->description)) {
-                    return false; // forfeited balance of a closed reservation
-                }
-            }
-            return true;
-        });
+    /**
+     * Maintenance / Room Change / Stay Extension: only for a tenant with an
+     * active stay (see activeStay) whose bills are fully paid.
+     * One rule for the navbar, the Home page and the Services routes.
+     */
+    public static function canUseServices(?int $userId = null): bool
+    {
+        return static::activeStay($userId) !== null && ! static::hasUnsettledBalance($userId);
     }
 
     // ============================================================

@@ -136,14 +136,12 @@ class PendingSignup
                     'profile_picture'  => $profilePath,
                 ]);
 
-                // ID photo: not kept once the scanner verified it (RA 10173)
-                $front = null;
-                if (IdScanResult::keepPhotos($scan)) {
-                    $front = $idFront->store('ids/' . $user->id, 'public');
-                    $moved[] = $front;
-                }
+                // ID photo: kept so admins can review it (tenant consented to
+                // this in the Terms and Privacy Policy at sign-up)
+                $front = $idFront->store('ids/' . $user->id, 'public');
+                $moved[] = $front;
 
-                // Selfie with the ID (required at submit): kept for admins
+                // Selfie with the ID (optional): kept for admins
                 $back = $idBack ? $idBack->store('ids/' . $user->id, 'public') : null;
                 if ($back) $moved[] = $back;
 

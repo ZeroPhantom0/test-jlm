@@ -2,8 +2,8 @@
 //
 // Tenant portal top navbar (replaces the old sidebar + top header):
 //   Home · Explore Rooms (→ Home's room browser) · My Reservations · More ▾
-//   More = Maintenance / Room Change / Stay Extension (approved tenants with a
-//   settled balance) + Announcements / Activity History.
+//   More = Maintenance / Room Change / Stay Extension (active, fully paid stay
+//   only: Tenant::canUseServices) + Announcements / Activity History.
 //   Right side: Messages, notification bell, profile menu.
 // Below lg the links fold into a hamburger panel.
 import React, { useEffect, useRef, useState } from "react";
@@ -95,14 +95,14 @@ export default function TenantNavbar({
     userEmail: userEmailProp = "",
     avatar: avatarProp = null,
     isTenant: isTenantProp = false,
-    servicesLocked: servicesLockedProp = false,
+    servicesAvailable: servicesAvailableProp = false,
     badges: initialBadges = {},
 }) {
-    // Live nav state: Services unlock the moment a balance is settled,
+    // Live nav state: Services appear the moment the stay is fully paid,
     // unread / pending badges update without a reload.
     const live = useLiveSidebar(
         "/tenants/sidebar/state",
-        { isTenant: isTenantProp, servicesLocked: servicesLockedProp, badges: initialBadges, userName: userNameProp, userEmail: userEmailProp, avatar: avatarProp },
+        { isTenant: isTenantProp, servicesAvailable: servicesAvailableProp, badges: initialBadges, userName: userNameProp, userEmail: userEmailProp, avatar: avatarProp },
         subscribeTenant,
     );
     // Profile follows live too (name / photo changed in Settings or by the admin)
@@ -110,7 +110,6 @@ export default function TenantNavbar({
     const userEmail = live.userEmail ?? userEmailProp;
     const avatar = live.avatar !== undefined ? live.avatar : avatarProp;
     const isTenant = live.isTenant;
-    const servicesLocked = live.servicesLocked;
     const badges = live.badges || {};
     const role = isTenant ? "Tenant" : userRole || "New Tenant";
 
@@ -189,7 +188,7 @@ export default function TenantNavbar({
 
     const current = active === "home" && exploring ? "explore" : active;
 
-    const showServices = isTenant && !servicesLocked;
+    const showServices = !!live.servicesAvailable;
     const moreLinks = [...(showServices ? SERVICE_LINKS : []), ...OTHER_LINKS];
     const moreActive = current.startsWith("services") || OTHER_LINKS.some((l) => l.key === current);
 
@@ -282,12 +281,6 @@ export default function TenantNavbar({
                                         </li>
                                     ))}
                                 </ul>
-                                {isTenant && servicesLocked && (
-                                    <p className="mx-3 mt-1.5 mb-1 px-3 py-2 rounded-lg bg-amber-50 text-amber-800 text-[11.5px] leading-snug">
-                                        <i className="fa-solid fa-lock mr-1.5" aria-hidden="true" />
-                                        Services unlock once your balance is settled.
-                                    </p>
-                                )}
                             </div>
                         )}
                     </div>
@@ -387,12 +380,6 @@ export default function TenantNavbar({
                                     ))}
                                 </ul>
                             </>
-                        )}
-                        {isTenant && servicesLocked && (
-                            <p className="mx-3 mt-3 px-3 py-2 rounded-lg bg-amber-400/15 text-amber-200 text-[12px]">
-                                <i className="fa-solid fa-lock mr-1.5" aria-hidden="true" />
-                                Services unlock once your balance is settled.
-                            </p>
                         )}
 
                         <p className="px-3 pt-4 pb-1.5 text-[11px] font-semibold tracking-wider uppercase text-white/50">More</p>

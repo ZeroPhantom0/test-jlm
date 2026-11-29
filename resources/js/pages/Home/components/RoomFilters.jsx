@@ -8,7 +8,6 @@ import { AVAILABILITY_OPTIONS } from "./HeroSearch";
 import { useDialog } from "./RoomDetailDrawer";
 import { btn, cx, peso } from "./ui";
 
-
 export const SORTS = [
     { value: "recommended", label: "Recommended" },
     { value: "price_asc", label: "Price: low to high" },
@@ -17,7 +16,9 @@ export const SORTS = [
     { value: "newest", label: "Newest" },
 ];
 
-/** Dual-thumb slider over the daily rate. */
+/** Dual-thumb slider over the daily rate.
+ *  Kept exported for any page that still wants it, but it is no longer
+ *  rendered inside FilterControls (the Explore filter bar). */
 export function PriceRange({ facets, filters, onChange }) {
     const lo = facets.priceMin, hi = facets.priceMax;
     const [vals, setVals] = useState([filters.min_price ?? lo, filters.max_price ?? hi]);
@@ -85,11 +86,12 @@ export function TypeChips({ facets, filters, onChange }) {
     );
 }
 
+/** Filter toolbar. Price slider removed — the freed space goes to SearchBox
+ *  (via flex-1 in RoomBrowser's row). */
 export function FilterControls({ facets, filters, onChange, showTypes = true }) {
     return (
         <>
             {showTypes && <TypeChips facets={facets} filters={filters} onChange={onChange} />}
-            <PriceRange facets={facets} filters={filters} onChange={onChange} />
             {facets.floors?.length > 1 && (
                 <Dropdown label="Floor" className="w-full md:w-[150px]" value={filters.floor ?? ""}
                     onChange={(v) => onChange({ floor: v === "" ? null : Number(v) })}
@@ -103,10 +105,11 @@ export function FilterControls({ facets, filters, onChange, showTypes = true }) 
     );
 }
 
-/** Search box with suggestions (room numbers + types currently available). */
+/** Search box with suggestions (room numbers + types currently available).
+ *  Grows to fill the freed horizontal space in the filter bar. */
 export function SearchBox({ value, onChange, suggestions = [] }) {
     return (
-        <label className="relative flex-1 min-w-[180px]">
+        <label className="relative flex-1 min-w-[220px]">
             <span className="sr-only">Search rooms</span>
             <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[13px]" aria-hidden="true" />
             <input type="search" value={value} maxLength={LIMITS.SEARCH} list="room-search-suggestions"

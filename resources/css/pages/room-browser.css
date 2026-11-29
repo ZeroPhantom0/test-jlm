@@ -30,10 +30,10 @@
 .rb-toast     { animation: rb-toast-in 300ms cubic-bezier(.2, .7, .2, 1) both; }
 .rb-sheet     { animation: rb-sheet-up 300ms cubic-bezier(.2, .7, .2, 1) both; }
 .rb-drawer    { animation: rb-drawer-in 320ms cubic-bezier(.2, .7, .2, 1) both; }
-/* Bottom sheet on mobile, right-hand drawer from md (768px) up */
+/* Bottom sheet on mobile, centered modal from md (768px) up */
 .rb-panel     { animation: rb-sheet-up 300ms cubic-bezier(.2, .7, .2, 1) both; }
 @media (min-width: 768px) {
-    .rb-panel { animation: rb-drawer-in 320ms cubic-bezier(.2, .7, .2, 1) both; }
+    .rb-panel { animation: rb-pop-in 220ms ease-out both; }
 }
 
 /* Scroll reveal: JS adds .is-visible when the element enters the viewport */

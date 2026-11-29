@@ -35,8 +35,8 @@
         'userRole'             => $isTenant ? 'Tenant' : 'New Tenant',
         'avatar'               => $avatarUrl,
         'isTenant'             => $isTenant,
-        // Services nav is hidden while there's a remaining balance in Billing
-        'servicesLocked'       => $isTenant && \App\Models\Tenant::hasUnsettledBalance($user?->id),
+        // Services nav: shown only during an active, fully paid stay
+        'servicesAvailable'    => $user ? \App\Models\Tenant::canUseServices($user->id) : false,
         // Live badges (kept current over Pusher by the navbar itself)
         'badges'               => $user ? \App\Services\SidebarState::tenant($user)['badges'] : [],
         'hasActiveReservation' => ($hasPendingReservation || $hasUnpaidInvoice),

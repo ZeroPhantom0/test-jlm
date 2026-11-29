@@ -65,19 +65,20 @@
     {{-- Tours List --}}
     <div class="flex flex-col gap-3.5" id="tours-list-container">
         @forelse($tours as $index => $tour)
-        <div class="bg-white border border-slate-200 rounded-2xl px-5 py-3 flex items-center justify-between gap-4 tour-item"
+        {{-- Fixed columns so status / hotspots / date / actions line up on every row --}}
+        <div class="bg-white border border-slate-200 rounded-2xl px-5 py-3 flex items-center justify-between gap-4 md:grid md:grid-cols-[minmax(0,1fr)_120px_120px_110px_auto] md:gap-6 tour-item"
              data-tour-id="{{ $tour->id }}" data-status="{{ $tour->status }}" data-title="{{ strtolower($tour->title) }}">
-            <div class="flex items-center gap-4">
-                <img src="{{ $tour->thumbnail_url }}" alt="Room" class="w-[110px] h-16 rounded-lg object-cover">
-                <div>
-                    <h4 class="text-[14.5px] font-bold text-slate-900 leading-tight">{{ $tour->title }}</h4>
+            <div class="flex items-center gap-4 min-w-0">
+                <img src="{{ $tour->thumbnail_url }}" alt="Room" class="w-[110px] h-16 rounded-lg object-cover shrink-0">
+                <div class="min-w-0">
+                    <h4 class="text-[14.5px] font-bold text-slate-900 leading-tight truncate" title="{{ $tour->title }}">{{ $tour->title }}</h4>
                     <p class="text-xs text-slate-500 mt-1">
-                        {{ $tour->room->room_number ?? 'N/A' }} &nbsp; Cap: {{ $tour->room->total_beds ?? 'N/A' }} &nbsp; 
+                        {{ $tour->room->room_number ?? 'N/A' }} &nbsp; Cap: {{ $tour->room->total_beds ?? 'N/A' }} &nbsp;
                         <span class="text-emerald-500 font-bold">₱{{ number_format($tour->room->daily_rent ?? 0, 0) }}/day</span>
                     </p>
                 </div>
             </div>
-            <div class="hidden md:flex items-center gap-8">
+            <div class="hidden md:block">
                 @if($tour->status === 'Published')
                     <span data-status-pill class="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-600 text-[11.5px] font-bold px-3 py-1 rounded-xl"><i class="fa-solid fa-circle" style="font-size: 6px;"></i> Published</span>
                 @elseif($tour->status === 'Draft')
@@ -85,14 +86,14 @@
                 @else
                     <span data-status-pill class="inline-flex items-center gap-1.5 bg-slate-100 text-slate-600 text-[11.5px] font-bold px-3 py-1 rounded-xl"><i class="fa-solid fa-circle" style="font-size: 6px;"></i> Archived</span>
                 @endif
-                <div class="flex items-center gap-2 text-[12.5px] text-slate-500">
-                    <span class="rounded-full bg-violet-100 text-violet-700 font-bold text-[11px] inline-flex items-center justify-center w-6 h-6" data-hotspots-count>{{ $tour->hotspots_count }}</span> hotspots
-                </div>
-                <div class="text-xs text-slate-400">{{ $tour->created_at->format('M d, Y') }}</div>
             </div>
-            <div class="flex items-center gap-1">
+            <div class="hidden md:flex items-center gap-2 text-[12.5px] text-slate-500">
+                <span class="rounded-full bg-violet-100 text-violet-700 font-bold text-[11px] inline-flex items-center justify-center w-6 h-6" data-hotspots-count>{{ $tour->hotspots_count }}</span> hotspots
+            </div>
+            <div class="hidden md:block text-xs text-slate-400 whitespace-nowrap">{{ $tour->created_at->format('M d, Y') }}</div>
+            <div class="flex items-center justify-end gap-1 shrink-0">
                 <i class="fa-regular fa-eye action-icon view-tour-btn" data-tour='@json($tour->toViewerArray())' title="Preview Tour"></i>
-                <a href="{{ route('admin.virtual-tour.builder', $tour->id) }}" title="Hotspot Configuration" class="text-slate-400 hover:text-slate-900 transition"><i class="fa-solid fa-signal"></i></a>
+                <a href="{{ route('admin.virtual-tour.builder', $tour->id) }}" title="Hotspot Configuration" class="action-icon"><i class="fa-solid fa-location-crosshairs"></i></a>
                 <i class="fa-regular fa-pen-to-square action-icon edit-tour-btn" data-tour='@json($tour->toEditArray())' title="Edit Tour"></i>
                 <i class="fa-regular fa-trash-can action-icon action-icon--danger delete-tour-btn" data-tour-id="{{ $tour->id }}" data-tour-title="{{ $tour->title }}" title="Delete Tour"></i>
             </div>

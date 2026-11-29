@@ -49,6 +49,11 @@
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                 </select>
+                <select id="tenant-room-filter" class="bg-white border border-slate-300 rounded-[10px] px-3.5 py-1.5 text-[13px] text-slate-700 outline-none cursor-pointer min-w-[160px]" aria-label="Filter by room">
+                    <option value="">All Tenants</option>
+                    <option value="has">With Room</option>
+                    <option value="none">Without Room</option>
+                </select>
             </div>
 
             <div class="overflow-x-auto">
@@ -62,7 +67,7 @@
                             <th class="py-3 px-4 text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody id="tenant-tbody" data-live-region="tenant-rows" data-paginate data-pager-reset="#tenant-search, #tenant-status-filter">
+                    <tbody id="tenant-tbody" data-live-region="tenant-rows" data-paginate data-pager-reset="#tenant-search, #tenant-status-filter, #tenant-room-filter">
                         @forelse ($tenants as $tenant)
                             @php
                                 $reservation = $tenant->approvedReservation;
@@ -76,6 +81,7 @@
                             <tr class="tenant-row border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors"
                                 data-tenant='@json($tenant->toReactArray())'
                                 data-status="{{ $tenant->status }}"
+                                data-room="{{ $tenant->room_id ? 'has' : 'none' }}"
                                 data-search="{{ $rowSearch }}">
                                 <td class="py-3.5 px-4">
                                     <div class="flex items-center gap-3">
@@ -143,6 +149,7 @@
 (function () {
     const searchInput  = document.getElementById('tenant-search');
     const statusFilter = document.getElementById('tenant-status-filter');
+    const roomFilter   = document.getElementById('tenant-room-filter');
 
     function applyFilters() {
         // Re-query every time: the rows are swapped in live (Pusher refresh)
@@ -150,6 +157,7 @@
         const emptyRow = document.getElementById('tenant-empty-filter');
         const q      = (searchInput?.value  || '').toLowerCase().trim();
         const status = (statusFilter?.value || '').trim().toLowerCase();
+        const room   = roomFilter?.value || '';
 
         let visible = 0;
         rows.forEach((row) => {
@@ -157,7 +165,8 @@
             const rowStatus = (row.dataset.status || '').toLowerCase();
             const searchMatch = !q || haystack.includes(q);
             const statusMatch = !status || rowStatus === status;
-            const show = searchMatch && statusMatch;
+            const roomMatch   = !room || row.dataset.room === room;
+            const show = searchMatch && statusMatch && roomMatch;
             row.style.display = show ? '' : 'none';
             if (show) visible++;
         });
@@ -174,6 +183,7 @@
     });
 
     statusFilter?.addEventListener('change', applyFilters);
+    roomFilter?.addEventListener('change', applyFilters);
     // Keep the current search / filter after a live refresh
     document.addEventListener('live:refreshed', applyFilters);
     applyFilters();
