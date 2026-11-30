@@ -1,13 +1,13 @@
 // resources/js/utils/sessionTimeout.js
 //
-// Client side of the admin idle-session timeout.
-//  - While the admin is actually using the page (mouse, keys, clicks,
+// Client side of the idle-session timeout (admins and tenants).
+//  - While the user is actually using the page (mouse, keys, clicks,
 //    scroll, touch) a heartbeat tells the server at most once a minute, so
 //    reading a page without clicking anything doesn't count as idle.
 //  - When the chosen timeout passes with no activity, the page reloads; the
 //    server then logs the session out and shows the login page with a note.
 //
-// Enabled only when the admin layout sets window.__appConfig.sessionTimeout.
+// Enabled when the admin or tenant layout sets window.__appConfig.sessionTimeout.
 
 const HEARTBEAT_EVERY_MS = 60 * 1000;
 const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "wheel"];
@@ -56,7 +56,7 @@ export function initSessionTimeout() {
             });
             if (res.status === 401 || res.status === 419) {
                 const json = await res.json().catch(() => ({}));
-                window.location.href = json.redirect || "/admin/login";
+                window.location.href = json.redirect || cfg.loginUrl || (cfg.isAdmin ? "/admin/login" : "/login");
             }
         } catch (e) {
             /* offline — the next beat or the timer will handle it */

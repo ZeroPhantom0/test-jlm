@@ -142,6 +142,7 @@ class SettingsController extends Controller
      */
     /**
      * Security Options → Session Timeout (idle minutes before auto-logout).
+     * One system-wide value: applies to every admin AND tenant session.
      */
     public function updateSecurity(Request $request)
     {
@@ -149,9 +150,12 @@ class SettingsController extends Controller
             'session_timeout' => ['required', 'integer', \Illuminate\Validation\Rule::in(User::SESSION_TIMEOUTS)],
         ]);
 
+        $minutes = \App\Services\SecuritySettings::setSessionTimeout((int) $validated['session_timeout']);
+
         /** @var User $user */
         $user = $request->user();
-        $user->update(['session_timeout' => (int) $validated['session_timeout']]);
+        // Kept in step for anything still reading the old per-admin column
+        $user->update(['session_timeout' => $minutes]);
 
         // The new timeout counts from now
         $request->session()->put(\App\Http\Middleware\EnforceSessionTimeout::SESSION_KEY, now()->timestamp);
@@ -159,15 +163,15 @@ class SettingsController extends Controller
         AuditLogger::log([
             'action'       => 'UPDATE',
             'module'       => 'AUTHENTICATION',
-            'description'  => 'Changed session timeout to ' . $validated['session_timeout'] . ' minutes.',
+            'description'  => 'Changed session timeout to ' . $minutes . ' minutes (all admin and tenant sessions).',
             'subject_type' => User::class,
             'subject_id'   => $user->id,
         ]);
 
         return response()->json([
             'success'         => true,
-            'message'         => 'Security options updated.',
-            'session_timeout' => $user->session_timeout,
+            'message'         => 'Security options updated. The new timeout applies to all admin and tenant sessions.',
+            'session_timeout' => $minutes,
         ]);
     }
 

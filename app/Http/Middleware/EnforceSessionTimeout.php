@@ -4,16 +4,18 @@
 namespace App\Http\Middleware;
 
 use App\Services\AuditLogger;
+use App\Services\SecuritySettings;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Admin idle-session timeout (Settings → Security → Session Timeout).
+ * Idle-session timeout for admins AND tenants (Admin → Settings → Security
+ * → Session Timeout, one system-wide value: see SecuritySettings).
  *
  * "Activity" = page loads, form submits and any POST/PUT/DELETE (approve,
- * save, …) plus the heartbeat the page sends while the admin is moving the
+ * save, …) plus the heartbeat the page sends while the user is moving the
  * mouse / typing. Background polling (GET XHR such as the notification feed
  * or live table refreshes) does NOT count, so a page left open is still
  * logged out after the chosen idle time.
@@ -26,11 +28,12 @@ class EnforceSessionTimeout
     {
         $user = $request->user();
 
-        if (! $user || ! method_exists($user, 'isAdmin') || ! $user->isAdmin()) {
+        if (! $user || ! ($user->isAdmin() || $user->isTenant())) {
             return $next($request);
         }
 
-        $timeoutMinutes = (int) ($user->session_timeout ?: 120);
+        $loginRoute     = $user->isAdmin() ? 'admin.login' : 'login';
+        $timeoutMinutes = SecuritySettings::sessionTimeout();
         $last = (int) $request->session()->get(self::SESSION_KEY, 0);
         $now  = now()->timestamp;
 
@@ -55,11 +58,11 @@ class EnforceSessionTimeout
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'message'  => $message,
-                    'redirect' => route('admin.login'),
+                    'redirect' => route($loginRoute),
                 ], 401);
             }
 
-            return redirect()->route('admin.login')->with('error', $message);
+            return redirect()->route($loginRoute)->with('error', $message);
         }
 
         $isPassivePoll = $request->isMethod('GET') && ($request->ajax() || $request->expectsJson());

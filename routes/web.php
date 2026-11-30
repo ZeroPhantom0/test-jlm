@@ -179,6 +179,9 @@ Route::middleware(['auth', 'onboarding.complete', 'prevent.back.cache'])
         Route::post('/home/parse-receipt',  [TenantHomeController::class, 'parseReceipt'])
             ->middleware('throttle:20,1')->name('home.parse-receipt');
 
+        // Keeps the idle-timeout clock alive while the tenant is actually using the page
+        Route::post('/session/heartbeat', fn () => response()->json(['ok' => true]))->name('session.heartbeat');
+
         Route::get('/notifications/feed', [TenantNotificationController::class, 'index'])
             ->name('notifications.feed');
         // Live sidebar state (badges + Services lock), refetched on Pusher events

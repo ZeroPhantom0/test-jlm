@@ -350,7 +350,7 @@ function mountReact() {
     // Settings → Security Options / Preferences save buttons
     initSettingsForms();
 
-    // Admin idle-session timeout (no-op unless the admin layout enables it)
+    // Idle-session timeout for admins and tenants (no-op unless the layout enables it)
     initSessionTimeout();
 
     // Snapshot sidebar/header on page leave so the next page paints them instantly

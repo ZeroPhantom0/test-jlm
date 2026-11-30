@@ -229,11 +229,12 @@
                                 <select id="session-timeout" name="session_timeout"
                                     class="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-slate-400 bg-white">
                                     @foreach ([30 => '30 minutes', 60 => '1 hour', 120 => '2 hours'] as $mins => $label)
-                                        <option value="{{ $mins }}" @selected((int) ($user->session_timeout ?? 120) === $mins)>{{ $label }}</option>
+                                        <option value="{{ $mins }}" @selected(\App\Services\SecuritySettings::sessionTimeout() === $mins)>{{ $label }}</option>
                                     @endforeach
                                 </select>
                                 <p class="text-[11.5px] text-slate-500 mt-1.5">
-                                    You'll be logged out automatically after this long without activity.
+                                    Applies to <strong class="font-semibold text-slate-700">all admin and tenant accounts</strong>:
+                                    anyone signed in is logged out automatically after this long without activity.
                                 </p>
                             </div>
 

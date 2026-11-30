@@ -65,6 +65,10 @@
             csrf: @json(csrf_token()),
             broadcast: @json($broadcastConfig),
             tenantId: {{ $user?->tenant?->id ?? 'null' }},
+            // Admin → Settings → Security → Session Timeout (idle minutes, applies to tenants too)
+            sessionTimeout: {{ $user?->isTenant() ? \App\Services\SecuritySettings::sessionTimeout() : 'null' }},
+            heartbeatUrl: @json($user?->isTenant() ? route('tenants.session.heartbeat') : null),
+            loginUrl: @json(route('login')),
         };
     </script>
 
