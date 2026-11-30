@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../../components/Modal';
 import { LIMITS } from "../../utils/inputLimits";
 import ReceiptCheck from "../../components/ReceiptCheck";
+import GcashQr from "../../components/GcashQr";
 import RefNoInput from "../../components/RefNoInput";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 import OccupantsList from "../../components/OccupantsList";
@@ -685,6 +686,8 @@ export default function RoomChangeModals() {
                                         Copy GCash Number
                                     </button>
 
+                                    <GcashQr amount={estimate?.total} className="mb-3" />
+
                                     <label className="border border-dashed border-amber-300 rounded-lg p-3 flex items-center gap-3 bg-white cursor-pointer mb-2">
                                         <span className="bg-white border border-amber-300 px-3 py-1.5 rounded-md text-[12px] font-bold text-amber-700">
                                             Choose File
@@ -722,7 +725,7 @@ export default function RoomChangeModals() {
                                             describedBy="room-change-receipt-check"
                                             className="border-amber-200"
                                         />
-                                        <ReceiptCheck id="room-change-receipt-check" scan={scan} loading={ocrLoading} expected={estimate?.total} />
+                                        <ReceiptCheck id="room-change-receipt-check" scan={scan} loading={ocrLoading} expected={estimate?.total} collapsible />
                                     </div>
                                     <div className="bg-amber-100 rounded-lg p-3 flex gap-2 text-[12px] text-amber-900 leading-relaxed">
                                         <i className="fa-solid fa-circle-info mt-0.5"></i>
@@ -851,17 +854,6 @@ export default function RoomChangeModals() {
 
                     {/* FIXED FOOTER */}
                     <div className="p-5 border-t border-slate-100 flex justify-between items-center shrink-0 bg-slate-50/50 rounded-b-2xl">
-                        {request.status === 'Pending' ? (
-                            <button
-                                onClick={openDeleteModal}
-                                disabled={saving}
-                                className="text-rose-600 hover:text-rose-700 disabled:opacity-50 text-[13px] font-semibold px-2 py-2"
-                            >
-                                Cancel Request
-                            </button>
-                        ) : (
-                            <div /> // Spacer
-                        )}
                         <button
                             onClick={() => setShowDetails(false)}
                             className="bg-[#001838] hover:bg-[#0d2347] text-white px-5 py-2.5 rounded-xl text-[13px] font-bold transition ml-auto"

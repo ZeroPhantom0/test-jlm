@@ -152,17 +152,70 @@ class Room extends Model
     }
 
     /**
-     * When the room (Solo / Barkada) or the first bed (Bedspace) is
-     * expected to free up: the earliest check-out among the stays in
-     * progress. Null when nobody is in the room or check-out is open-ended.
+     * When the room opens up again, from the check-out of the occupant who
+     * is next to leave:
+     *  - Bedspace       → the first bed to free up (earliest check-out).
+     *  - Solo / Barkada → once everyone in the room has checked out.
+     * Either way, an approved booking that starts on (or before) that
+     * check-out day keeps it taken, so the date moves to that booking's
+     * check-out (back-to-back stays).
+     *
+     * Null when nobody is in the room or the stay is open-ended.
      */
     public function nextAvailableAt(): ?\Carbon\Carbon
     {
-        return $this->currentStays()
-            ->map(fn (Reservation $r) => $r->checkOutAt())
-            ->filter()
-            ->sort()
-            ->first();
+        $current = $this->currentStays();
+        if ($current->isEmpty()) {
+            return null;
+        }
+        $upcoming = $this->upcomingStays(); // sorted by check-in
+
+        if ($this->room_type === 'Bedspace') {
+            return $current
+                ->map(fn (Reservation $r) => $this->chainBackToBack(
+                    $r->checkOutAt(),
+                    $upcoming->filter(fn (Reservation $u) => $u->room_bed_id && $u->room_bed_id === $r->room_bed_id)
+                ))
+                ->filter()
+                ->sort()
+                ->first();
+        }
+
+        // Whole room: a manual occupant with no stay dates keeps it open-ended
+        $hasOpenEndedTenant = $this->currentTenants()->contains(fn (Tenant $t) => ! $t->approvedReservation);
+        $outs = $current->map(fn (Reservation $r) => $r->checkOutAt());
+        if ($hasOpenEndedTenant || $outs->contains(null)) {
+            return null;
+        }
+
+        return $this->chainBackToBack($outs->max(), $upcoming);
+    }
+
+    /**
+     * Push $at past every booking that starts on or before the day it frees
+     * up (back-to-back). Null if one of those bookings is open-ended.
+     */
+    private function chainBackToBack(?\Carbon\Carbon $at, $upcoming): ?\Carbon\Carbon
+    {
+        if (! $at) {
+            return null;
+        }
+
+        foreach ($upcoming as $next) {
+            $in = $next->checkInAt();
+            if (! $in || $in->toDateString() > $at->toDateString()) {
+                continue;
+            }
+            $out = $next->checkOutAt();
+            if (! $out) {
+                return null;
+            }
+            if ($out->gt($at)) {
+                $at = $out;
+            }
+        }
+
+        return $at;
     }
 
     /**
@@ -171,20 +224,27 @@ class Room extends Model
      *               people in the room now (first to leave).
      *  - Reserved → when the upcoming booking starts.
      *
-     * @return array{est_date: ?string, est_approx: ?string, next_booking: ?string}
+     * available_at is the same moment as ISO-8601, so open pages can refresh
+     * themselves right when the room / bed opens.
+     *
+     * @return array{est_date: ?string, est_approx: ?string, next_booking: ?string, available_at: ?string}
      */
     public function availabilityInfo(): array
     {
-        $info = ['est_date' => null, 'est_approx' => null, 'next_booking' => null];
+        $info = ['est_date' => null, 'est_approx' => null, 'next_booking' => null, 'available_at' => null];
 
         if ($this->status === 'Occupied') {
             $at = $this->nextAvailableAt();
             if ($at) {
-                $info['est_date']   = $at->format('M j, Y · g:i A');
-                $info['est_approx'] = $at->isToday()
-                    ? 'Later today'
-                    : 'In approx. ' . max(1, (int) ceil(now()->diffInHours($at) / 24)) . ' day'
-                        . ((int) ceil(now()->diffInHours($at) / 24) > 1 ? 's' : '');
+                $days = (int) ceil(max(0, now()->diffInHours($at, false)) / 24);
+                $info['est_date']     = $at->format('M j, Y · g:i A');
+                $info['available_at'] = $at->toIso8601String();
+                $info['est_approx']   = match (true) {
+                    $at->isPast()     => 'Opening shortly',
+                    $at->isToday()    => 'Later today',
+                    $at->isTomorrow() => 'Tomorrow',
+                    default           => 'In approx. ' . max(1, $days) . ' day' . (max(1, $days) > 1 ? 's' : ''),
+                };
             } else {
                 $info['est_approx'] = 'Open-ended stay';
             }

@@ -45,9 +45,10 @@ function nextStep(checks) {
 /**
  * @param scan      result of scanReceipt() (null before an upload)
  * @param loading   the scan is running
- * @param expected  amount due on screen (the receipt must show exactly this)
+ * @param expected     amount due on screen (the receipt must show exactly this)
+ * @param collapsible  when not accepted, fold the checklist + next step into a dropdown
  */
-export default function ReceiptCheck({ scan, loading = false, expected = null, id }) {
+export default function ReceiptCheck({ scan, loading = false, expected = null, id, collapsible = false }) {
     if (loading) {
         return (
             <div id={id} className="mt-2 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2.5 text-[12px] text-blue-700" role="status" aria-live="polite">
@@ -60,6 +61,7 @@ export default function ReceiptCheck({ scan, loading = false, expected = null, i
     const check = receiptCheck(scan, expected);
     const tone = TONES[check.tone];
     const checks = receiptChecklist(scan, expected);
+    const issueCount = checks.filter((c) => c.ok !== true).length;
 
     const rows = [
         ["Ref No.", formatRef(scan.reference)],
@@ -68,6 +70,34 @@ export default function ReceiptCheck({ scan, loading = false, expected = null, i
         ["Sent to", [scan.recipient, scan.recipientNumber].filter(Boolean).join(" · ") || null],
     ].filter(([, v]) => v);
 
+    // Every check, so it is clear what is wrong
+    const checkList = checks.length > 0 && (
+        <ul className="mt-2 space-y-1.5" aria-label="Receipt checks">
+            {checks.map((c) => {
+                const mark = MARK[String(c.ok)];
+                return (
+                    <li key={c.key} className="flex items-start gap-2">
+                        <span className={`mt-px w-4 h-4 shrink-0 rounded-full flex items-center justify-center text-[9px] ${mark.cls}`} aria-hidden="true">
+                            <i className={mark.icon} />
+                        </span>
+                        <span className="min-w-0">
+                            <span className={`font-semibold ${c.ok === false ? "text-rose-800" : "text-slate-700"}`}>{c.label}</span>
+                            <span className="sr-only"> — {mark.sr}</span>
+                            {c.ok !== true && <span className="block text-slate-600">{c.detail}</span>}
+                        </span>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+
+    const nextStepNote = (
+        <p className="mt-2 pt-2 border-t border-rose-200/70 font-medium">
+            <i className="fa-solid fa-lightbulb mr-1.5" aria-hidden="true" />
+            {nextStep(checks)}
+        </p>
+    );
+
     return (
         <div id={id} className={`mt-2 rounded-lg border px-3 py-2.5 text-[12px] leading-snug ${tone.box}`} role={check.ok ? "status" : "alert"} aria-live="polite">
             <p className="flex items-center gap-1.5 font-bold">
@@ -75,26 +105,19 @@ export default function ReceiptCheck({ scan, loading = false, expected = null, i
             </p>
             {check.tone !== "ok" && <p className="mt-1">{check.message}</p>}
 
-            {/* Not accepted: show every check, so it is clear what is wrong */}
-            {!check.ok && checks.length > 0 && (
-                <ul className="mt-2 space-y-1.5" aria-label="Receipt checks">
-                    {checks.map((c) => {
-                        const mark = MARK[String(c.ok)];
-                        return (
-                            <li key={c.key} className="flex items-start gap-2">
-                                <span className={`mt-px w-4 h-4 shrink-0 rounded-full flex items-center justify-center text-[9px] ${mark.cls}`} aria-hidden="true">
-                                    <i className={mark.icon} />
-                                </span>
-                                <span className="min-w-0">
-                                    <span className={`font-semibold ${c.ok === false ? "text-rose-800" : "text-slate-700"}`}>{c.label}</span>
-                                    <span className="sr-only"> — {mark.sr}</span>
-                                    {c.ok !== true && <span className="block text-slate-600">{c.detail}</span>}
-                                </span>
-                            </li>
-                        );
-                    })}
-                </ul>
+            {/* Not accepted, dropdown mode: the checklist + next step fold away */}
+            {!check.ok && collapsible && (
+                <details className="group mt-2">
+                    <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden rounded-md px-2 py-1.5 bg-white/70 hover:bg-white font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300">
+                        <span>{issueCount > 0 ? `View ${issueCount} issue${issueCount === 1 ? "" : "s"}` : "View details"}</span>
+                        <i className="fa-solid fa-chevron-down text-[10px] transition-transform group-open:rotate-180" aria-hidden="true" />
+                    </summary>
+                    {checkList}
+                    {nextStepNote}
+                </details>
             )}
+
+            {!check.ok && !collapsible && checkList}
 
             {check.ok && rows.length > 0 && (
                 <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
@@ -107,12 +130,7 @@ export default function ReceiptCheck({ scan, loading = false, expected = null, i
                 </dl>
             )}
 
-            {!check.ok && (
-                <p className="mt-2 pt-2 border-t border-rose-200/70 font-medium">
-                    <i className="fa-solid fa-lightbulb mr-1.5" aria-hidden="true" />
-                    {nextStep(checks)}
-                </p>
-            )}
+            {!check.ok && !collapsible && nextStepNote}
         </div>
     );
 }

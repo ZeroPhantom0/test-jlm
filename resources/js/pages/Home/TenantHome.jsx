@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { confettiBurst } from "../../utils/motion";
 import useRoomCatalog from "./hooks/useRoomCatalog";
+import useReopenTimer from "../../utils/useReopenTimer";
 import ComfortCategories from "./components/ComfortCategories";
 import HeroSearch from "./components/HeroSearch";
 import RoomBrowser from "./components/RoomBrowser";
@@ -27,6 +28,12 @@ export default function TenantHome(initial) {
 
     const catalog = useRoomCatalog(initial.rooms);
     const mode = initial.hasRoom ? "change" : "reserve";
+
+    // An occupied room / bed opens at its next check-out: re-fetch then
+    useReopenTimer(
+        (catalog.rooms || []).map((r) => r.availableAt),
+        () => catalog.refresh?.(),
+    );
 
     // Live room availability (public rooms channel + reservations)
     useEffect(() => {

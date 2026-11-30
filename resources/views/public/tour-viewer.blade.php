@@ -192,6 +192,26 @@
             margin-top: 2px;
         }
 
+        /* Room status + next availability */
+        .room-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            line-height: 1.3;
+            backdrop-filter: blur(6px);
+            max-width: 100%;
+        }
+        .room-chip strong { font-weight: 800; }
+        .room-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
+        .room-chip--available { background: rgba(16, 185, 129, 0.22); color: #A7F3D0; }
+        .room-chip--reserved  { background: rgba(99, 102, 241, 0.25); color: #C7D2FE; }
+        .room-chip--occupied  { background: rgba(244, 63, 94, 0.22); color: #FECDD3; }
+
         .tour-top-right {
             display: flex;
             align-items: center;
@@ -374,6 +394,33 @@
                         • {{ $tour->room->room_type }}
                     @endif
                 </div>
+                @if ($tour->room)
+                    @php
+                        $roomStatus = $tour->room->status;
+                        $chipClass = match ($roomStatus) {
+                            'Occupied' => 'room-chip--occupied',
+                            'Reserved' => 'room-chip--reserved',
+                            default    => 'room-chip--available',
+                        };
+                    @endphp
+                    <div class="room-chip {{ $chipClass }}" id="room-availability"
+                        @if (! empty($availability['available_at'])) data-available-at="{{ $availability['available_at'] }}" @endif>
+                        <span class="room-chip-dot" aria-hidden="true"></span>
+                        <span>
+                            @if ($roomStatus === 'Occupied')
+                                @if (! empty($availability['est_date']))
+                                    Occupied · Next available <strong>{{ $availability['est_date'] }}</strong>
+                                @else
+                                    Occupied · {{ $availability['est_approx'] ?? 'Open-ended stay' }}
+                                @endif
+                            @elseif ($roomStatus === 'Reserved')
+                                Available · Booked {{ $availability['next_booking'] ?? 'for upcoming dates' }}
+                            @else
+                                Available now
+                            @endif
+                        </span>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -584,6 +631,25 @@
         @if ($startScene)
             loadScene({{ $startScene->id }});
         @endif
+        // Re-open the page the moment this room / bed frees up, so the
+        // chip flips to "Available" without a manual refresh.
+        (function () {
+            var chip = document.getElementById("room-availability");
+            var at = chip && chip.dataset.availableAt ? Date.parse(chip.dataset.availableAt) : NaN;
+            if (isNaN(at)) return;
+            var key = "tour-reopen:" + chip.dataset.availableAt;
+            var wait;
+            if (at > Date.now()) {
+                wait = at - Date.now() + 5000;
+            } else {
+                // Already past (status sync runs at most once a minute): retry once
+                if (sessionStorage.getItem(key)) return;
+                sessionStorage.setItem(key, "1");
+                wait = 65000;
+            }
+            if (wait > 2147483000) return; // beyond setTimeout range
+            setTimeout(function () { window.location.reload(); }, wait);
+        })();
     </script>
 </body>
 

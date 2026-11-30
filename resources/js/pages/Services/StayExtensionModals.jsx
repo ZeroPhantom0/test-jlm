@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
 import ReceiptCheck from "../../components/ReceiptCheck";
+import GcashQr from "../../components/GcashQr";
 import RefNoInput from "../../components/RefNoInput";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 
@@ -523,6 +524,8 @@ export default function StayExtensionModals() {
                                             Copy GCash Number
                                         </button>
 
+                                        <GcashQr amount={estimate?.total} className="mb-3" />
+
                                         <label className="border border-dashed border-amber-300 rounded-lg p-3 flex items-center gap-3 bg-white cursor-pointer mb-2">
                                             <span className="bg-white border border-amber-300 px-3 py-1.5 rounded-md text-[12px] font-bold text-amber-700">
                                                 Choose File
@@ -560,7 +563,7 @@ export default function StayExtensionModals() {
                                                 describedBy="stay-extension-receipt-check"
                                                 className="border-amber-200"
                                             />
-                                            <ReceiptCheck id="stay-extension-receipt-check" scan={scan} loading={ocrLoading} expected={estimate?.total} />
+                                            <ReceiptCheck id="stay-extension-receipt-check" scan={scan} loading={ocrLoading} expected={estimate?.total} collapsible />
                                         </div>
                                         <div className="bg-amber-100 rounded-lg p-3 flex gap-2 text-[12px] text-amber-900 leading-relaxed">
                                             <i className="fa-solid fa-circle-info mt-0.5"></i>
@@ -770,16 +773,6 @@ export default function StayExtensionModals() {
                         </div>
 
                         <div className="p-4 sm:p-5 border-t border-slate-100 flex justify-end items-center gap-2 shrink-0 flex-wrap">
-                            {request.status === "Pending" && (
-                                <button
-                                    onClick={openDeleteModal}
-                                    disabled={saving}
-                                    className="border border-red-300 text-red-500 hover:bg-red-50 disabled:opacity-50 rounded-lg px-3.5 py-2 text-[12.5px] font-medium inline-flex items-center gap-1.5"
-                                >
-                                    <i className="fa-regular fa-circle-xmark"></i>
-                                    Cancel Request
-                                </button>
-                            )}
                             <button
                                 onClick={() => setShowDetails(false)}
                                 className="bg-[#001838] hover:bg-[#0d2347] text-white px-4 py-2 rounded-lg text-[12.5px] font-medium"

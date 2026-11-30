@@ -2,7 +2,8 @@
     "My Reservations" rows (Reservations page). Rendered on page load and by
     TenantReservationController@data for live refreshes, so both always match.
       $bills          — TenantHomeService::outstandingBills()  → Pay Now
-      $myReservations — Pending + current Approved stays             → View Details
+      $myReservations — Pending + current Approved stays (Approved with a
+                        balance still owed shows as "Partially paid")
 --}}
 @php
     $badge = [
@@ -67,13 +68,17 @@
 
 {{-- ── Reservations awaiting review / current stays ── --}}
 @foreach ($myReservations as $res)
-    @php [$cls, $icon] = $badge[$res['status']] ?? $badge['Pending']; @endphp
+    @php
+        // Approved stays still owing a balance show "Partially paid" until it's settled
+        $shown = $res['shown'] ?? $res['status'];
+        [$cls, $icon] = $badge[$shown] ?? $badge['Pending'];
+    @endphp
     <div class="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 border-b border-slate-200 last:border-b-0">
         <div class="flex flex-col gap-1.5 min-w-0">
             <div class="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
                 <h4 class="text-[14.5px] font-bold text-slate-900 break-words min-w-0">{{ $res['room'] }}</h4>
                 <span class="text-[11px] font-bold px-2.5 py-[3px] rounded-full inline-flex items-center gap-1 {{ $cls }}">
-                    <i class="{{ $icon }}"></i> {{ $res['status'] }}
+                    <i class="{{ $icon }}"></i> {{ $shown === 'Partial' ? 'Partially paid' : $shown }}
                 </span>
             </div>
             <div class="text-[12px] text-slate-500">
@@ -97,18 +102,19 @@
                     <div class="text-base font-extrabold text-emerald-600">₱{{ $res['deposit'] }}</div>
                     <div class="text-[11px] text-slate-500">deposit</div>
                 </div>
+            @elseif ($shown === 'Partial')
+                <div class="text-right leading-tight">
+                    <div class="text-base font-extrabold text-[#E8710A]">₱{{ $res['balance'] }}</div>
+                    <div class="text-[11px] text-slate-500">remaining balance</div>
+                </div>
             @endif
-            <div class="flex flex-wrap items-center gap-2">
-                @if ($res['status'] === 'Pending')
+            @if ($res['status'] === 'Pending')
+                <div class="flex flex-wrap items-center gap-2">
                     <button type="button" class="cancel-reservation-btn {{ $btnOutline }}" data-res-key="{{ $res['key'] }}">
                         Cancel Reservation
                     </button>
-                @endif
-                <button type="button" class="open-booking-details-btn {{ $btnNavy }}"
-                    data-details="{{ json_encode($res['details'], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) }}">
-                    View Details
-                </button>
-            </div>
+                </div>
+            @endif
         </div>
     </div>
 @endforeach

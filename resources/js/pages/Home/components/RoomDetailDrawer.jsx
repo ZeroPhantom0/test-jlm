@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { btn, cx, peso, tourHref } from "./ui";
-import { BedsChip, PrimaryAction, extraGuestNote, monthly } from "./RoomCard";
+import { BedsChip, NextAvailable, PrimaryAction, extraGuestNote, monthly } from "./RoomCard";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -132,6 +132,8 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                                 <div className="text-[11.5px] text-slate-500">Stay 1 night or longer</div>
                             </div>
                         </div>
+
+                        <NextAvailable room={room} block />
 
                         <p className="text-[13.5px] text-slate-600 leading-relaxed">{room.desc}</p>
 

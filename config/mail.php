@@ -116,6 +116,7 @@ return [
     ],
 
     // Inbox that receives the landing page "Send us a Message" form
-    'contact_address' => env('MAIL_CONTACT_ADDRESS', 'admin.jlmcozycabin@gmail.com'),
+    // (`?:` so an empty MAIL_CONTACT_ADDRESS= in .env still falls back)
+    'contact_address' => env('MAIL_CONTACT_ADDRESS') ?: 'admin.jlmcozycabin@gmail.com',
 
 ];

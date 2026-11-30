@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
+import PaymentProofs from "../../components/PaymentProofs";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -95,7 +96,8 @@ export default function StayExtensionModals() {
             fresh.status !== request.status ||
             fresh.admin_notes !== request.admin_notes ||
             fresh.current_end !== request.current_end ||
-            fresh.requested_end !== request.requested_end
+            fresh.requested_end !== request.requested_end ||
+            JSON.stringify(fresh.payment_proofs || []) !== JSON.stringify(request.payment_proofs || [])
         ) {
             setRequest(fresh);
             if (fresh.admin_notes !== undefined && !saving) {
@@ -408,6 +410,13 @@ export default function StayExtensionModals() {
                                 <div className="text-xs text-slate-400 mt-0.5 break-words">
                                     {request.reference_no}
                                 </div>
+                                <div className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+                                    <i className="fa-regular fa-calendar text-slate-400" aria-hidden="true"></i>
+                                    Submitted{" "}
+                                    <span className="font-semibold text-slate-700">
+                                        {request.submitted || "—"}
+                                    </span>
+                                </div>
                             </div>
                             <span
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shrink-0 ${statusConfig.class}`}
@@ -451,6 +460,8 @@ export default function StayExtensionModals() {
                                 {request.reason}
                             </div>
                         </div>
+
+                        <PaymentProofs proofs={request.payment_proofs} />
 
                         {/* Admin Notes */}
                         <div>

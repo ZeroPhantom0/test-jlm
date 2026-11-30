@@ -264,7 +264,9 @@ class StayExtensionController extends Controller
             'status'          => $req->status,
             'reason'          => $req->reason,
             'admin_notes'     => $req->admin_notes ?? '',
-            'submitted'       => $req->created_at?->format('M d, Y'),
+            'submitted'       => $req->created_at?->format('M d, Y · g:i A'),
+            // GCash receipts live on the request's fee invoice(s) in Billing
+            'payment_proofs'  => BillingService::proofsForRef($req->reference_no),
         ];
     }
 

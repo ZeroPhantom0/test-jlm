@@ -35,6 +35,8 @@ class LandingController extends Controller
         }
 
         // 4. If not logged in, show the landing page as normal
+        //    (rooms whose check-out just passed open first)
+        \App\Services\ReservationExpiryService::runIfDue();
         $rooms = Room::with(['virtualTour' => function ($q) {
                 $q->where('status', 'Published');
             }])
@@ -56,6 +58,7 @@ class LandingController extends Controller
                     'est_available' => $availability['est_date'],
                     'est_approx'    => $availability['est_approx'],
                     'next_booking'  => $availability['next_booking'],
+                    'available_at'  => $availability['available_at'],
                     'id'          => $room->id,
                     'room_number' => $room->room_number,
                     'floor'       => $room->floor,

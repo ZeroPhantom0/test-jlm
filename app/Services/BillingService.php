@@ -250,6 +250,28 @@ class BillingService
      * @return int[] ids of the removed invoices
      */
     /**
+     * The GCash receipts uploaded against a reservation / room change / stay
+     * extension (one per invoice that still has one), for the admin modals.
+     *
+     * @return array<int, array{url: string, receipt_no: ?string, amount: string, transaction_no: string, status: string, uploaded: ?string}>
+     */
+    public static function proofsForRef(?string $ref): array
+    {
+        return self::invoicesForRef($ref)
+            ->filter(fn (Invoice $inv) => filled($inv->receipt_path))
+            ->map(fn (Invoice $inv) => [
+                'url'            => Storage::url($inv->receipt_path),
+                'receipt_no'     => $inv->receipt_no,
+                'amount'         => number_format(self::submittedAmount($inv) ?: (float) $inv->total_amount, 2),
+                'transaction_no' => $inv->transaction_no,
+                'status'         => $inv->status,
+                'uploaded'       => $inv->updated_at?->format('M d, Y · g:i A'),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * Invoices whose description carries exactly this reference ("#SE-1"
      * must not match "#SE-12"). Soft-deleted invoices are excluded.
      *

@@ -731,16 +731,29 @@ class BillingController extends Controller
                     $inv->delete();
                 }
             } else {
-                // Handle Room Change / Stay Extension Rejection
-                $this->syncServiceRequestsReject($invoice, $validated['admin_notes']);
+                // Room Change / Stay Extension: a still-pending request is rejected
+                // with its payment, and its fee invoice leaves Billing — the same
+                // as rejecting it from Services (and as a reservation above).
+                $rejectedRef = $this->syncServiceRequestsReject($invoice, $validated['admin_notes']);
 
-                if ($invoice->receipt_path) BillingService::archiveReceipt($invoice->receipt_path);
-                $invoice->update(BillingService::revertSubmission($invoice) + [
-                    'receipt_path' => null,
-                    'receipt_no' => null,
-                    'verified_by' => null,
-                    'verified_at' => null,
-                ]);
+                if ($rejectedRef) {
+                    $voidedIds = BillingService::voidServiceRequestInvoices($rejectedRef);
+                    // Voiding only takes Pending / Unpaid ones; this one is Pending
+                    if (! in_array($invoice->id, $voidedIds, true) && Invoice::whereKey($invoice->id)->exists()) {
+                        if ($invoice->receipt_path) BillingService::archiveReceipt($invoice->receipt_path);
+                        Invoice::whereKey($invoice->id)->delete();
+                    }
+                } else {
+                    // Request already approved (e.g. a remaining-balance payment):
+                    // keep the invoice, just undo this submission
+                    if ($invoice->receipt_path) BillingService::archiveReceipt($invoice->receipt_path);
+                    $invoice->update(BillingService::revertSubmission($invoice) + [
+                        'receipt_path' => null,
+                        'receipt_no' => null,
+                        'verified_by' => null,
+                        'verified_at' => null,
+                    ]);
+                }
             }
 
             AuditLogger::log([
@@ -759,7 +772,20 @@ class BillingController extends Controller
             $this->notifyTenant($invoice, 'rejected', $validated['admin_notes']);
 
             $email = $this->getTenantEmail($invoice);
-            if ($email) Mail::to($email)->queue(new PaymentRejectedMail($invoice->fresh(), $validated['admin_notes']));
+            if ($email) {
+                try {
+                    $fresh = $invoice->fresh();
+                    if ($fresh) {
+                        Mail::to($email)->queue(new PaymentRejectedMail($fresh, $validated['admin_notes']));
+                    } else {
+                        // Invoice was removed with the rejected request: a queued
+                        // mail could not reload it, so send it now from memory.
+                        Mail::to($email)->sendNow(new PaymentRejectedMail($invoice, $validated['admin_notes']));
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
 
             event(new InvoiceUpdated('rejected', $invoice->id));
 
@@ -990,8 +1016,10 @@ class BillingController extends Controller
 
     /**
      * Reject Room Change or Stay Extension Requests upon payment rejection.
+     *
+     * @return string|null reference of the request that was rejected (it was still Pending)
      */
-    private function syncServiceRequestsReject(Invoice $invoice, string $reason): void
+    private function syncServiceRequestsReject(Invoice $invoice, string $reason): ?string
     {
         $description = (string) $invoice->description;
 
@@ -1006,6 +1034,7 @@ class BillingController extends Controller
                     'processed_at' => now(),
                 ]);
                 event(new \App\Events\ServiceRequestUpdated('room_change', 'rejected', $roomChange->id));
+                return $roomChange->reference_no;
             }
         }
 
@@ -1020,8 +1049,11 @@ class BillingController extends Controller
                     'processed_at' => now(),
                 ]);
                 event(new \App\Events\ServiceRequestUpdated('stay_extension', 'rejected', $stayExtension->id));
+                return $stayExtension->reference_no;
             }
         }
+
+        return null;
     }
 
     private function reservationForInvoice(Invoice $invoice): ?Reservation

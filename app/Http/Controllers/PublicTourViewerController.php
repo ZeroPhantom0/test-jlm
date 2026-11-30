@@ -15,7 +15,11 @@ class PublicTourViewerController extends Controller
             abort(404, 'Tour not available.');
         }
 
+        // Open rooms / beds whose check-out just passed, then read the status
+        \App\Services\ReservationExpiryService::runIfDue();
+
         $virtualTour->load('scenes', 'room');
+        $availability = $virtualTour->room?->availabilityInfo();
 
         // Find starting scene (fallback to first scene)
         $startScene = $virtualTour->scenes
@@ -25,6 +29,7 @@ class PublicTourViewerController extends Controller
         return view('public.tour-viewer', [
             'tour'        => $virtualTour,
             'startScene'  => $startScene,
+            'availability' => $availability,
         ]);
     }
 }

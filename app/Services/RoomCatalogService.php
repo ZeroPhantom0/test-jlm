@@ -67,6 +67,9 @@ class RoomCatalogService
      */
     public function roomCards(Collection $myReservations, ?int $currentRoomId = null): Collection
     {
+        // Open rooms / beds whose check-out just passed before listing them
+        ReservationExpiryService::runIfDue();
+
         // Real social proof: bookings made in the last 30 days (not cancelled / rejected)
         $recentBookings = Reservation::where('created_at', '>=', now()->subDays(30))
             ->whereNotIn('status', ['Cancelled', 'Rejected'])
@@ -191,6 +194,7 @@ class RoomCatalogService
             'estDate'         => $availability['est_date'],
             'estApprox'       => $availability['est_approx'],
             'nextBooking'     => $availability['next_booking'],
+            'availableAt'     => $availability['available_at'],
             'tourId'          => $tour?->id,
             'bed_slots'       => $bedSlots,
             // Bedspace is booked per bed; Solo / Barkada rooms are booked whole

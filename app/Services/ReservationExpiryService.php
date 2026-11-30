@@ -25,6 +25,25 @@ class ReservationExpiryService
     private const ENDED = ['Expired', 'Cancelled', 'Rejected'];
 
     /**
+     * Run at most once a minute, from pages that show room availability
+     * (landing page, room browser, 360° tour). The scheduler already runs
+     * this every 5 minutes; this makes a room / bed / date open right when
+     * its check-out passes, even if the scheduler isn't running. Never
+     * breaks the page that called it.
+     */
+    public static function runIfDue(): void
+    {
+        try {
+            if (! \Illuminate\Support\Facades\Cache::add('reservations:auto-expire', true, 60)) {
+                return;
+            }
+            app(self::class)->run();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
      * @return array{expired: string[], released: int}
      */
     public function run(bool $dryRun = false): array

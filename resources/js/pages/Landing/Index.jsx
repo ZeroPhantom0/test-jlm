@@ -4,6 +4,7 @@ import { Head, Link, router } from "@inertiajs/react";
 import SplashScreen from "../../components/SplashScreen";
 import ChatbotWidget from "../../components/ChatbotWidget";
 import { subscribePublic } from "../../utils/publicLive";
+import useReopenTimer from "../../utils/useReopenTimer";
 
 /* ============================================================
    AMENITIES DATA
@@ -110,6 +111,12 @@ export default function Index({ rooms = [] }) {
             });
         });
     }, []);
+
+    // An occupied room / bed opens at its next check-out: reload the list then
+    useReopenTimer(
+        rooms.map((r) => r.available_at),
+        () => router.reload({ only: ["rooms"], preserveScroll: true, preserveState: true }),
+    );
 
     return (
         <div className="landing-page">

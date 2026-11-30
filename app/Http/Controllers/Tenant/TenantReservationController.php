@@ -154,7 +154,10 @@ class TenantReservationController extends Controller
                 || ($r->status === 'Approved' && ! $r->isStayOver()))
             ->map(function (Reservation $r) {
                 $room = $r->room;
-                $tour = $room?->virtualTour?->status === 'Published' ? $room->virtualTour : null;
+                // Approved but not fully paid yet: show "Partially paid", not
+                // "Approved", until the remaining balance is settled
+                $balance = $r->status === 'Approved' ? $r->balanceDue() : 0.0;
+                $shown   = $balance > 0.005 ? 'Partial' : $r->status;
                 $title = $room
                     ? $room->room_type . ' – Room ' . $room->room_number
                     : ($r->desired_room ?: 'Reservation');
@@ -164,35 +167,13 @@ class TenantReservationController extends Controller
                     'key'       => $r->reference_no,
                     'room'      => $title,
                     'status'    => $r->status,
+                    'shown'     => $shown,
+                    'balance'   => number_format($balance, 2),
                     'move_in'   => $r->check_in?->format('M j, Y') ?? '—',
                     'move_out'  => $r->check_out?->format('M j, Y') ?? '—',
                     'submitted' => $r->created_at?->format('M j, Y') ?? '—',
                     'deposit'   => number_format((float) $r->reservation_fee, 2),
                     'note'      => $r->admin_notes,
-                    // Everything the "View Details" modal shows
-                    'details'   => [
-                        'title'         => $title,
-                        'status'        => $r->status,
-                        'reference'     => $r->reference_no,
-                        'roomType'      => $room?->room_type,
-                        'roomNumber'    => $room?->room_number ?? $r->desired_room,
-                        'floor'         => $room?->floor,
-                        'bed'           => $r->room_bed_id,
-                        'dailyRent'     => $room ? number_format((float) $room->daily_rent, 2) : null,
-                        'img'           => $room ? \App\Services\RoomCatalogService::tourImage($tour) : null,
-                        'tourUrl'       => $tour ? route('tour.viewer', ['virtualTour' => $tour->id, 'from' => '/tenants/reservations']) : null,
-                        'checkIn'       => $r->formatted_check_in,
-                        'checkOut'      => $r->formatted_check_out,
-                        'nights'        => $r->stay_duration,
-                        'paymentOption' => $r->payment_option,
-                        'total'         => number_format((float) $r->total_charges, 2),
-                        // Everything paid so far (a balance paid later in Billing counts)
-                        'paid'          => number_format($r->amountPaid(), 2),
-                        'upfront'       => number_format((float) $r->reservation_fee, 2),
-                        'remaining'     => number_format($r->balanceDue(), 2),
-                        'submitted'     => $r->created_at?->format('M j, Y') ?? '—',
-                        'note'          => $r->admin_notes,
-                    ],
                 ];
             })->values();
     }

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
 import ReceiptCheck from "../../components/ReceiptCheck";
+import GcashQr from "../../components/GcashQr";
 import RefNoInput from "../../components/RefNoInput";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 
@@ -388,6 +389,7 @@ export default function PaymentModal() {
                                 <div className="text-[11px] text-blue-500 mt-1.5">
                                     Send ₱{Number(invoice.amount).toLocaleString()} then enter the reference number below.
                                 </div>
+                                <GcashQr amount={invoice.amount} className="mt-3" />
                             </div>
                         )}
 

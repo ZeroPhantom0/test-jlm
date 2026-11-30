@@ -170,11 +170,9 @@ class RoomChangeRequest extends Model
             'occupants'      => $this->occupantsSummary(),
             'admin_notes'    => $this->admin_notes ?? '',
             'created_at'     => $this->created_at?->format('M d, Y'),
-            'payment_reference' => $this->reference_no, // Assuming the reference number is passed here
-            'payment_amount'    => $this->total_amount ?? 0,
-            'payment_proof_url' => $this->proof_of_payment 
-                ? asset('storage/' . $this->proof_of_payment) 
-                : null,
+            'submitted'      => $this->created_at?->format('M d, Y · g:i A'),
+            // GCash receipts live on the request's fee invoice(s) in Billing
+            'payment_proofs' => \App\Services\BillingService::proofsForRef($this->reference_no),
         ];
     }
 

@@ -39,6 +39,34 @@ export function RoomImage({ room, className = "", rounded = "" }) {
     );
 }
 
+/** Occupied room: when it (or its first bed) opens, from the next occupant to check out. */
+export function NextAvailable({ room, block = false }) {
+    if (room.status !== "Occupied" || room.is_current_room) return null;
+    const what = room.per_bed ? "Next bed free" : "Next available";
+    if (block) {
+        return (
+            <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[12.5px] text-amber-900">
+                <i className="fa-regular fa-calendar-check mt-0.5 text-amber-600" aria-hidden="true" />
+                <div className="min-w-0">
+                    <p className="font-bold">{room.estDate ? `${what}: ${room.estDate}` : "Currently occupied"}</p>
+                    <p className="text-amber-800/80">
+                        {room.estDate
+                            ? `${room.estApprox ? room.estApprox + " — " : ""}based on the current guest's check-out. It opens for booking automatically.`
+                            : "The current stay has no check-out date yet."}
+                    </p>
+                </div>
+            </div>
+        );
+    }
+    return (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 text-[11px] font-semibold"
+            title={room.estDate ? `${what}: ${room.estDate}` : "Currently occupied"}>
+            <i className="fa-regular fa-calendar text-[10px]" aria-hidden="true" />
+            {room.estDate ? `${what} ${room.estDate.split(" · ")[0]}` : "Occupied"}
+        </span>
+    );
+}
+
 export function BedsChip({ room, start = true }) {
     const n = useCountUp(room.empty_beds, start);
     if (!room.per_bed) {
@@ -191,7 +219,7 @@ export function RoomCard({ room, mode, roomChange, view = "grid", delay = 0, onD
                 </div>
                 <RoomFacts room={room} />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <BedsChip room={room} start={inView} />
+                    {room.status === "Occupied" ? <NextAvailable room={room} /> : <BedsChip room={room} start={inView} />}
                     <SocialProof room={room} />
                 </div>
                 <div className="mt-auto pt-1 grid grid-cols-2 gap-2">
@@ -241,7 +269,7 @@ export function FeaturedRoomCard({ room, mode, roomChange, onDetails, rank = 1 }
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-col gap-1.5">
-                        <BedsChip room={room} start={inView} />
+                        {room.status === "Occupied" ? <NextAvailable room={room} /> : <BedsChip room={room} start={inView} />}
                         <SocialProof room={room} />
                     </div>
                     <Price room={room} />

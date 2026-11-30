@@ -230,7 +230,11 @@ class RoomChangeController extends Controller
             ];
         })->values();
 
-        return response()->json(['rows' => $rows, 'metrics' => $metrics]);
+        return response()->json([
+            'rows'    => $rows,
+            'metrics' => $metrics,
+            'react'   => $requests->mapWithKeys(fn ($req) => [$req->id => $req->toReactArray()])->toArray(),
+        ]);
     }
 
     public function destroy(RoomChangeRequest $roomChangeRequest)

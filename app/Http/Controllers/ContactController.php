@@ -32,8 +32,19 @@ class ContactController extends Controller
             'message.min' => 'Please tell us a little more (at least 10 characters).',
         ]);
 
+        // Inbox for the form. Falls back to the sender address when the setting
+        // is blank (e.g. a config cache built before contact_address existed).
+        $to = config('mail.contact_address') ?: config('mail.from.address');
+        if (! $to) {
+            Log::error('Contact form mail failed', ['error' => 'No recipient: set MAIL_CONTACT_ADDRESS or MAIL_FROM_ADDRESS, then run php artisan config:cache']);
+
+            return response()->json([
+                'message' => "We couldn't send your message right now. Please try again in a moment.",
+            ], 503);
+        }
+
         try {
-            Mail::to(config('mail.contact_address'))->send(new ContactMessageMail(
+            Mail::to($to)->send(new ContactMessageMail(
                 trim($data['first_name']),
                 trim($data['last_name']),
                 trim($data['email']),

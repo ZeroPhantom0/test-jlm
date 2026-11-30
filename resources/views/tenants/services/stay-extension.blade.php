@@ -24,8 +24,7 @@
 
         <div class="bg-blue-50 rounded-xl px-5 py-3.5 flex items-start gap-2.5 text-blue-700 text-[13px] mb-5">
             <i class="fa-solid fa-circle-info mt-0.5"></i>
-            <span><strong>Note:</strong> You can cancel a request while it is <strong>Pending</strong>. Once approved, it
-                becomes view-only.</span>
+            <span><strong>Note:</strong> Please ensure that all extension details are correct before submitting. Payments made for approved stay extensions are non-refundable.</span>
         </div>
 
         {{-- ── APPROVED RESERVATION REQUIRED ── --}}
@@ -108,7 +107,7 @@
                                             @include('tenants.services.partials.row-actions', [
                                                 'id' => $req->id,
                                                 'viewClass' => 'view-stay-extension-details-btn',
-                                                'cancelClass' => $req->status === 'Pending' ? 'cancel-stay-extension-btn' : null,
+                                                'cancelClass' => null,
                                             ])
                                         </td>
                                     </tr>
@@ -152,7 +151,7 @@
                                     @include('tenants.services.partials.row-actions', [
                                         'id' => $req->id,
                                         'viewClass' => 'view-stay-extension-details-btn',
-                                        'cancelClass' => $req->status === 'Pending' ? 'cancel-stay-extension-btn' : null,
+                                        'cancelClass' => null,
                                         'labels' => true,
                                     ])
                                 </div>
