@@ -1,6 +1,6 @@
 // resources/js/pages/Home/components/RoomBrowser.jsx
 // Browse rooms: [For You] [All Rooms (N)] tabs, sticky filters,
-// grid/list, load more, skeletons, empty state. Data comes from useRoomCatalog.
+// room grid, load more, skeletons, empty state. Data comes from useRoomCatalog.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activeFilterCount, PER_PAGE } from "../hooks/useRoomCatalog";
 import { FilterControls, FilterSheet, SearchBox, TypeChips } from "./RoomFilters";
@@ -10,9 +10,9 @@ import { btn, cx, SkeletonCard } from "./ui";
 export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "all", id = "browse-rooms", showAllSignal = 0 }) {
     const { data, rooms, filters, loading, loadingMore, error, resultsKey, hasMore, total, updateFilters, clearFilters, loadMore } = catalog;
     const [tab, setTab] = useState(activeFilterCount(filters) > 0 ? "all" : defaultTab);
-    const [view, setView] = useState(() => localStorage.getItem("rb:view") || "grid");
+    // Grid only — the grid/list layout toggle was removed
+    const view = "grid";
     const [sheetOpen, setSheetOpen] = useState(false);
-    useEffect(() => localStorage.setItem("rb:view", view), [view]);
     // The hero search / category cards ask for the full, filtered list
     useEffect(() => {
         if (showAllSignal) setTab("all");
@@ -34,7 +34,7 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
     useLayoutEffect(() => {
         const el = tabRefs[tab]?.current;
         if (el) setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-    }, [tab, data?.totalAvailable]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tab, data?.totalListed, data?.totalAvailable]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const facets = data?.facets || {};
     const filterCount = activeFilterCount(filters);
@@ -44,7 +44,7 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
     );
     const forYou = data?.recommended || [];
     const shown = tab === "foryou" ? forYou : rooms;
-    const gridCls = cx("grid gap-4", view === "grid" ? "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "grid-cols-1");
+    const gridCls = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
     return (
         <div id={id} className="space-y-4 scroll-mt-24">
@@ -56,7 +56,7 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
                 <div className="relative inline-flex bg-slate-100 rounded-xl p-1 self-start" role="tablist" aria-label="Room lists">
                     <span aria-hidden="true" className="absolute top-1 bottom-1 rounded-lg bg-white shadow-sm transition-all duration-300 ease-out"
                         style={{ left: indicator.left, width: indicator.width }} />
-                    {[["foryou", "For You"], ["all", `All Rooms (${data?.totalAvailable ?? 0})`]].map(([key, label]) => (
+                    {[["foryou", "For You"], ["all", `All Rooms (${data?.totalListed ?? data?.totalAvailable ?? 0})`]].map(([key, label]) => (
                         <button key={key} ref={tabRefs[key]} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
                             className={cx("relative z-10 h-10 px-4 rounded-lg text-[13px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
                                 tab === key ? "text-slate-900" : "text-slate-500 hover:text-slate-700")}>
@@ -88,15 +88,6 @@ export default function RoomBrowser({ catalog, mode, onDetails, defaultTab = "al
                                 Clear filters
                             </button>
                         )}
-                        <div className="ml-auto inline-flex rounded-xl border border-slate-200 bg-white p-0.5" role="group" aria-label="Layout">
-                            {[["grid", "fa-solid fa-table-cells-large", "Grid view"], ["list", "fa-solid fa-list", "List view"]].map(([v, icon, label]) => (
-                                <button key={v} type="button" aria-pressed={view === v} aria-label={label} onClick={() => setView(v)}
-                                    className={cx("w-11 h-10 md:h-9 rounded-lg flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
-                                        view === v ? "bg-[#001d4c] text-white" : "text-slate-500 hover:bg-slate-100")}>
-                                    <i className={cx(icon, "text-[13px]")} aria-hidden="true" />
-                                </button>
-                            ))}
-                        </div>
                     </div>
                 </div>
             )}

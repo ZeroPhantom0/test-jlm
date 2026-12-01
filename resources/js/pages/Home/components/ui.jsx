@@ -41,7 +41,8 @@ export const formatDate = (iso, opts = { month: "short", day: "numeric", year: "
 
 // ── Buttons ──────────────────────────────────────────────────
 const btnBase =
-    "rb-btn inline-flex items-center justify-center gap-2 rounded-xl font-bold select-none " +
+    // whitespace-nowrap: labels like "View my reservation" / "Request extension" stay on one line
+    "rb-btn inline-flex items-center justify-center gap-2 rounded-xl font-bold select-none whitespace-nowrap " +
     "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btn = {

@@ -233,7 +233,9 @@ class Room extends Model
     {
         $info = ['est_date' => null, 'est_approx' => null, 'next_booking' => null, 'available_at' => null];
 
-        if ($this->status === 'Occupied') {
+        // Occupied — or Reserved because the guest inside still owes a
+        // balance (room is full either way) → when it frees up.
+        if ($this->status === 'Occupied' || ($this->status === 'Reserved' && $this->isFullNow())) {
             $at = $this->nextAvailableAt();
             if ($at) {
                 $days = (int) ceil(max(0, now()->diffInHours($at, false)) / 24);
@@ -361,15 +363,34 @@ class Room extends Model
     // AUTO STATUS
     // ============================================================
 
-        public function syncStatus(): void
+    /** A stay in progress here still has a balance to pay (partial payment). */
+    public function hasUnpaidCurrentStay(): bool
+    {
+        return $this->currentStays()->contains(fn (Reservation $r) => ! $r->isRemainingSettled());
+    }
+
+    /** Every bed / the whole room is taken by stays in progress right now. */
+    public function isFullNow(): bool
+    {
+        $total = $this->room_type === 'Solo Room' ? 1 : (int) $this->total_beds;
+
+        return $total > 0 && $this->occupied_count >= $total;
+    }
+
+    public function syncStatus(): void
     {
         $occupied = $this->occupied_count;
         $total = $this->room_type === 'Solo Room' ? 1 : $this->total_beds;
 
         $isFull = ($total > 0 && $occupied >= $total);
 
-        // 1. Occupied only when the stays in progress RIGHT NOW fill it.
-        $newStatus = $isFull ? 'Occupied' : 'Available';
+        // 1. Occupied only when the stays in progress RIGHT NOW fill it AND
+        //    are fully paid. While a guest still owes part of the stay
+        //    (e.g. paid 50% down), the room shows Reserved instead. The
+        //    beds stay taken either way, so nobody else can book them.
+        $newStatus = $isFull
+            ? ($this->hasUnpaidCurrentStay() ? 'Reserved' : 'Occupied')
+            : 'Available';
 
         // 2. Reserved (Solo / Barkada): not occupied yet, but an approved
         //    booking is coming up — e.g. booked for Dec 25 while today is

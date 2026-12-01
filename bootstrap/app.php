@@ -47,11 +47,19 @@ return Application::configure(basePath: dirname(__DIR__))
         // Remaining-balance SMS reminders / payment-policy cancellations
         $schedule->command('billing:balance-reminders')->everyMinute()->withoutOverlapping();
 
+        // Heartbeat: proves the server's cron is calling `schedule:run`.
+        // Settings → Data Management warns when it stops (e.g. no cron job
+        // on the hosting), because then automatic backups never run.
+        $schedule->call(fn () => \App\Services\DatabaseBackup::beat())
+            ->everyMinute()->name('scheduler-heartbeat');
+
         // Automatic database backups: on/off, frequency and retention are set in
         // Admin → Settings → Data Management (re-read on every scheduler tick)
-        if ($cron = \App\Services\DatabaseBackup::cron()) {
-            $schedule->command('backup:database --auto')->cron($cron)->withoutOverlapping(60);
-        }
+        // Checked every minute; the command only backs up when one is due
+        // (DatabaseBackup::autoDue), so a cron minute skipped by the host
+        // doesn't lose the backup.
+        $schedule->command('backup:database --auto --if-due')
+            ->everyMinute()->withoutOverlapping(60);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

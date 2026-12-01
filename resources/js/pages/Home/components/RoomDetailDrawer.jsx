@@ -1,5 +1,5 @@
 // resources/js/pages/Home/components/RoomDetailDrawer.jsx
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { btn, cx, peso, tourHref } from "./ui";
 import { BedsChip, NextAvailable, PrimaryAction, extraGuestNote, monthly } from "./RoomCard";
@@ -48,7 +48,7 @@ export function useDialog(ref, onClose) {
 }
 
 function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose }) {
-    const [img, setImg] = useState(0);
+    const img = 0; // first photo only
     const panelRef = useRef(null);
     useDialog(panelRef, onClose);
     const gallery = room.gallery?.length ? room.gallery : [room.img];
@@ -93,7 +93,7 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                     {/* Gallery */}
                     <div className="p-5 pb-0">
                         <div className="group relative aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-200 to-orange-50">
-                            <img key={gallery[img]} src={gallery[img]} alt={`Room ${room.num}, photo ${img + 1} of ${gallery.length}`}
+                            <img key={gallery[img]} src={gallery[img]} alt={`Room ${room.num} — ${room.name}`}
                                 className={cx("absolute inset-0 w-full h-full object-cover rb-fade-in transition-transform duration-500", room.tourId && "group-hover:scale-[1.03]")} />
                             {room.tourId && (
                                 <>
@@ -110,17 +110,7 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                                 </>
                             )}
                         </div>
-                        {gallery.length > 1 && (
-                            <div className="flex gap-2 mt-2.5 overflow-x-auto pb-1" role="group" aria-label="Photos">
-                                {gallery.map((src, i) => (
-                                    <button key={src} type="button" onClick={() => setImg(i)} aria-label={`Show photo ${i + 1}`} aria-pressed={i === img}
-                                        className={cx("w-16 aspect-[4/3] rounded-lg overflow-hidden shrink-0 border-2 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8A1F]",
-                                            i === img ? "border-[#FF8A1F]" : "border-transparent opacity-70 hover:opacity-100")}>
-                                        <img src={src} alt="" loading="lazy" className="w-full h-full object-cover" />
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                        {/* Only the main photo — the thumbnail strip was removed (the 360° tour shows every scene) */}
                     </div>
 
                     <div className="p-5 space-y-6">

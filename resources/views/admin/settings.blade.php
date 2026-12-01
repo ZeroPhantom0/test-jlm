@@ -332,6 +332,44 @@
                             </div>
                         </div>
 
+                        @php $scheduler = \App\Services\DatabaseBackup::schedulerStatus(); @endphp
+                        @if ($backupSettings['auto_enabled'] && ! $scheduler['running'])
+                            <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 flex gap-3.5 mb-6" role="alert">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-600 text-base mt-0.5 shrink-0"></i>
+                                <div class="text-[13px] text-amber-900 leading-relaxed">
+                                    <strong>Automatic backups are not running.</strong>
+                                    The server's scheduler
+                                    {{ $scheduler['last_run_label'] ? 'last ran ' . $scheduler['last_run_label'] : 'has never run' }}.
+                                    Add a cron job on the hosting that runs every minute:
+                                    <code class="block mt-1.5 bg-white/70 border border-amber-200 rounded px-2 py-1 text-[12px] break-all">cd {{ base_path() }} &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code>
+                                    <span class="block mt-1 text-amber-800/80">Manual backups still work in the meantime.</span>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if ($backupSettings['auto_enabled'])
+                            @php
+                                $lastAuto = \App\Services\DatabaseBackup::lastAuto();
+                                $lastAutoAt = $lastAuto ? \Illuminate\Support\Carbon::parse($lastAuto['created_at'])->timezone(config('app.timezone'))->format('M j, Y g:i A') : null;
+                                $nextAuto = \App\Services\DatabaseBackup::nextAutoLabel();
+                            @endphp
+                            @if ($lastAuto && ($lastAuto['status'] ?? '') === 'failed')
+                                <div class="bg-rose-50 border border-rose-200 rounded-[10px] p-4 flex gap-3.5 mb-6" role="alert">
+                                    <i class="fa-solid fa-circle-xmark text-rose-600 text-base mt-0.5 shrink-0"></i>
+                                    <div class="text-[13px] text-rose-900 leading-relaxed min-w-0">
+                                        <strong>The last automatic backup failed</strong> ({{ $lastAutoAt }}).
+                                        <code class="block mt-1.5 bg-white/70 border border-rose-200 rounded px-2 py-1 text-[12px] break-all">{{ $lastAuto['error'] ?: 'Unknown error' }}</code>
+                                        <span class="block mt-1 text-rose-800/80">It will try again at the next scheduled time{{ $nextAuto ? ' (' . $nextAuto . ')' : '' }}.</span>
+                                    </div>
+                                </div>
+                            @endif
+                            <p class="text-[12.5px] text-slate-500 -mt-2 mb-4">
+                                <i class="fa-regular fa-clock mr-1"></i>
+                                Last automatic backup: <strong class="text-slate-700">{{ $lastAutoAt ?? 'none yet' }}</strong>
+                                @if ($nextAuto) · Next: <strong class="text-slate-700">{{ $nextAuto }}</strong> @endif
+                            </p>
+                        @endif
+
                         <form id="backup-settings-form" data-settings-save data-url="{{ route('admin.settings.backup-settings') }}">
                             <div class="border border-slate-200 rounded-xl px-5 py-4 mb-6">
                                 <div class="flex items-center justify-between gap-3">
@@ -509,7 +547,7 @@
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 mb-6">
                         <h3 class="text-base font-bold text-slate-900 mb-1">Archive Records</h3>
                         <p class="text-[12.5px] text-slate-500 mb-5">Tidy the admin lists by hiding old, finished records</p>
 

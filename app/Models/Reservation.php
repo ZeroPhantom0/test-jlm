@@ -13,6 +13,31 @@ class Reservation extends Model
 
     protected $table = 'reservations';
 
+    protected static function booted(): void
+    {
+        // Paying off the balance of a stay in progress turns its room from
+        // Reserved (partial payment) into Occupied — see Room::syncStatus().
+        // A bed booked / freed doesn't change the Room row, so tell the
+        // landing page + Explore directly (one broadcast per request).
+        $roomsChanged = function (Reservation $r) {
+            if ($r->room_id && ($r->wasRecentlyCreated || $r->wasChanged(['status', 'room_id', 'room_bed_id', 'check_in', 'check_out']) || ! $r->exists)) {
+                \App\Events\PublicRoomsUpdated::dispatchOnce();
+            }
+        };
+        static::saved($roomsChanged);
+        static::deleted($roomsChanged);
+
+        static::updated(function (Reservation $r) {
+            if ($r->wasChanged('remaining') && $r->status === 'Approved') {
+                try {
+                    $r->room?->syncStatus();
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+        });
+    }
+
     protected $fillable = [
         'reference_no',
         'reservation_number',

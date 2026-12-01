@@ -41,7 +41,8 @@ export function RoomImage({ room, className = "", rounded = "" }) {
 
 /** Occupied room: when it (or its first bed) opens, from the next occupant to check out. */
 export function NextAvailable({ room, block = false }) {
-    if (room.status !== "Occupied" || room.is_current_room) return null;
+    const full = room.status === "Occupied" || (room.is_available === false && room.estDate);
+    if (!full || room.is_current_room) return null;
     const what = room.per_bed ? "Next bed free" : "Next available";
     if (block) {
         return (
@@ -64,6 +65,37 @@ export function NextAvailable({ room, block = false }) {
             <i className="fa-regular fa-calendar text-[10px]" aria-hidden="true" />
             {room.estDate ? `${what} ${room.estDate.split(" · ")[0]}` : "Occupied"}
         </span>
+    );
+}
+
+/** Available / Reserved / Occupied pill over the room photo (same colours as the landing page legend). */
+const STATUS_TONE = {
+    Available: "bg-emerald-600 text-white",
+    Reserved: "bg-amber-500 text-white",
+    Occupied: "bg-rose-600 text-white",
+};
+export function StatusBadge({ room, className = "" }) {
+    if (!room.status || !STATUS_TONE[room.status]) return null;
+    return (
+        <span className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm pointer-events-none", STATUS_TONE[room.status], className)}>
+            <i className="fa-solid fa-circle text-[6px]" aria-hidden="true" /> {room.status}
+        </span>
+    );
+}
+
+/** Occupied room on Explore: "Estimated Availability" box, like the landing page room cards. */
+export function EstimatedAvailability({ room }) {
+    // Occupied, or Reserved while the guest inside still owes part of the stay (room is full either way)
+    const full = room.status === "Occupied" || (room.is_available === false && room.estDate);
+    if (!full || room.is_current_room) return null;
+    return (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[12px]">
+            <p className="font-semibold text-rose-700 inline-flex items-center gap-1.5">
+                <i className="fa-solid fa-clock-rotate-left text-[10px]" aria-hidden="true" /> Estimated Availability
+            </p>
+            <p className="font-bold text-slate-900">{room.estDate || "To be announced"}</p>
+            {room.estApprox && <p className="text-[11px] text-slate-500 italic">{room.estApprox}</p>}
+        </div>
     );
 }
 
@@ -161,6 +193,14 @@ export function PrimaryAction({ room, mode, roomChange, size = "md", onActivate,
             </a>
         );
     }
+    // Fully occupied rooms are listed (with their estimated availability) but can't be booked yet
+    if (room.is_available === false) {
+        return (
+            <button type="button" disabled className={cx(btn.disabled, sz, full)}>
+                <i className="fa-regular fa-calendar-xmark" aria-hidden="true" /> {room.status === "Occupied" ? "Occupied" : "Not available"}
+            </button>
+        );
+    }
     if (mode === "change") {
         if (!roomChange?.allowed) {
             return (
@@ -207,6 +247,7 @@ export function RoomCard({ room, mode, roomChange, view = "grid", delay = 0, onD
                         {room.matchScore}% match
                     </span>
                 )}
+                <StatusBadge room={room} className="absolute top-2.5 right-2.5" />
                 <TourBadge tourId={room.tourId} className="absolute bottom-2.5 right-2.5" />
             </div>
             <div className="p-4 flex flex-col gap-2.5 flex-1 min-w-0">
@@ -219,12 +260,14 @@ export function RoomCard({ room, mode, roomChange, view = "grid", delay = 0, onD
                 </div>
                 <RoomFacts room={room} />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    {room.status === "Occupied" ? <NextAvailable room={room} /> : <BedsChip room={room} start={inView} />}
+                    {room.is_available !== false && <BedsChip room={room} start={inView} />}
                     <SocialProof room={room} />
                 </div>
-                <div className="mt-auto pt-1 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => onDetails(room)} className={cx(btn.secondary, btn.md)}>View</button>
-                    <PrimaryAction room={room} mode={mode} roomChange={roomChange} />
+                <EstimatedAvailability room={room} />
+                {/* View stays compact so the primary label always fits on one line */}
+                <div className="mt-auto pt-1 flex gap-2">
+                    <button type="button" onClick={() => onDetails(room)} className={cx(btn.secondary, btn.md, "shrink-0 px-5")}>View</button>
+                    <PrimaryAction room={room} mode={mode} roomChange={roomChange} fullWidth />
                 </div>
             </div>
         </article>

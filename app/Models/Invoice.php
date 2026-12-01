@@ -208,6 +208,50 @@ class Invoice extends Model
         return str_contains($desc, 'remaining') || str_contains($desc, 'reservation');
     }
 
+    /**
+     * Where the bill came from, read from its description reference:
+     *   #RC-…  → Services · Room Change
+     *   #SE-…  → Services · Stay Extension
+     *   #RSV-… / "reservation" / "remaining" → Reservation
+     *   anything else → a bill the admin created by hand.
+     *
+     * @return array{group: string, label: string, ref: ?string}
+     */
+    public function source(): array
+    {
+        $desc = (string) $this->description;
+        $ref  = preg_match('/#?((?:RSV|RC|SE)-\d+)/i', $desc, $m) ? '#' . strtoupper($m[1]) : null;
+        $low  = strtolower($desc);
+
+        return match (true) {
+            str_contains($desc, '#RC-') || str_contains($low, 'room change')
+                => ['group' => 'Services', 'label' => 'Room Change', 'ref' => $ref],
+            str_contains($desc, '#SE-') || str_contains($low, 'stay extension')
+                => ['group' => 'Services', 'label' => 'Stay Extension', 'ref' => $ref],
+            str_contains($desc, '#RSV-') || $this->isRemainingBalance()
+                => ['group' => 'Reservation', 'label' => 'Reservation', 'ref' => $ref],
+            default
+                => ['group' => 'Manual', 'label' => 'Added by admin', 'ref' => $ref],
+        };
+    }
+
+    /**
+     * Full or partial: Paid → Full, Partial → Partial; a Pending payment is
+     * Full if it covers the rest of the bill. Null = nothing paid yet.
+     */
+    public function paymentType(): ?string
+    {
+        $total = (float) $this->total_amount;
+        $paid  = (float) $this->amount_paid;
+
+        return match ($this->status) {
+            'Paid'    => 'Full',
+            'Partial' => 'Partial',
+            'Pending' => ($paid + (float) $this->pending_amount + 0.005 >= $total) ? 'Full' : 'Partial',
+            default   => $paid > 0 ? 'Partial' : null,
+        };
+    }
+
     public static function generateTransactionNo(string $prefix = 'tn'): string
     {
         // withTrashed() ensures we count rejected/deleted invoices too

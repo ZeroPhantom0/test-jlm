@@ -285,13 +285,11 @@ class ReservationController extends Controller
             $settledInvoice = $this->settleReservationInvoice($reservation, $tenant);
         });
 
-        try {
-            $email = $reservation->email ?? $reservation->user?->email;
-            if ($email) {
-                Mail::to($email)->queue(new ReservationApprovedMail($reservation->fresh()));
-            }
-        } catch (\Throwable $e) {
-            report($e);
+        // Same emails as verifying the payment in Billing: reservation approved
+        // + the payment on its invoice approved.
+        \App\Services\TenantMailer::reservationApproved($reservation);
+        if ($settledInvoice && in_array($settledInvoice->fresh()?->status, ['Paid', 'Partial'], true)) {
+            \App\Services\TenantMailer::paymentApproved($settledInvoice);
         }
 
         try {
@@ -373,12 +371,7 @@ class ReservationController extends Controller
         });
 
         try {
-            $email = $reservation->email ?? $reservation->user?->email;
-            if ($email) {
-                Mail::to($email)->queue(
-                    new ReservationRejectedMail($reservation->fresh(), $validated['admin_notes'] ?? null)
-                );
-            }
+            \App\Services\TenantMailer::reservationRejected($reservation, $validated['admin_notes'] ?? null);
         } catch (\Throwable $e) {
             report($e);
         }

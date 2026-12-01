@@ -95,5 +95,7 @@ class AppServiceProvider extends ServiceProvider
         \App\Mail\OverduePaymentMail::class,
         \App\Mail\ReservationApprovedMail::class,
         \App\Mail\ReservationRejectedMail::class,
+        \App\Mail\ServiceRequestDecisionMail::class,
+        \App\Mail\InvoiceIssuedMail::class,
     ];
 }

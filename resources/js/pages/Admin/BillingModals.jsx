@@ -50,6 +50,98 @@ const projectedRemaining = (invoice) => {
     return Math.max(0, total - paid);
 };
 
+const SOURCE_STYLE = {
+    Reservation: { icon: "fa-solid fa-calendar-check", cls: "bg-blue-50 text-blue-700 border-blue-200" },
+    Services: { icon: "fa-solid fa-screwdriver-wrench", cls: "bg-violet-50 text-violet-700 border-violet-200" },
+    Manual: { icon: "fa-solid fa-user-pen", cls: "bg-slate-50 text-slate-700 border-slate-200" },
+};
+
+/** Paid in full or partially — falls back to the totals for older payloads. */
+const paymentTypeOf = (data) => {
+    if (data.payment_type !== undefined) return data.payment_type;
+    if (data.status === "Paid") return "Full";
+    if (data.status === "Partial") return "Partial";
+    if (data.status === "Pending") return willBePartial(data) ? "Partial" : "Full";
+    return parseMoney(data.paid) > 0 ? "Partial" : null;
+};
+
+/** Where the bill came from, full / partial payment, and how it was paid. */
+function PaymentInfo({ data }) {
+    const src = data.source || { group: data.is_remaining ? "Reservation" : "Manual", label: data.is_remaining ? "Reservation" : "Added by admin", ref: null };
+    const style = SOURCE_STYLE[src.group] || SOURCE_STYLE.Manual;
+    const type = paymentTypeOf(data);
+    const typeCls = type === "Full"
+        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+        : type === "Partial"
+            ? "bg-amber-50 text-amber-700 border-amber-200"
+            : "bg-slate-50 text-slate-500 border-slate-200";
+    const method = data.payment_method && data.payment_method !== "Not Set" ? data.payment_method : "Not set";
+
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
+            <div className="bg-slate-50 rounded-xl p-3">
+                <div className="text-[11px] text-slate-400">Billing From</div>
+                <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-bold ${style.cls}`}>
+                    <i className={`${style.icon} text-[10px]`} aria-hidden="true"></i>
+                    {src.group === "Services" ? `Services · ${src.label}` : src.label}
+                </span>
+                {src.ref && <div className="text-[11px] text-slate-500 mt-1">{src.ref}</div>}
+            </div>
+            <div className="bg-slate-50 rounded-xl p-3">
+                <div className="text-[11px] text-slate-400">Payment Status</div>
+                <span className={`mt-1 inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11.5px] font-bold ${typeCls}`}>
+                    {type === "Full" ? "Full payment" : type === "Partial" ? "Partial payment" : "No payment yet"}
+                </span>
+                {data.status === "Pending" && <div className="text-[11px] text-slate-500 mt-1">Awaiting verification</div>}
+            </div>
+            <div className="bg-slate-50 rounded-xl p-3">
+                <div className="text-[11px] text-slate-400">Payment Option</div>
+                <div className="text-[13px] font-bold text-slate-900 mt-1 inline-flex items-center gap-1.5">
+                    <i className={`${method === "GCash" ? "fa-solid fa-mobile-screen" : method === "Not set" ? "fa-regular fa-circle" : "fa-solid fa-money-bill-wave"} text-[11px] text-slate-400`} aria-hidden="true"></i>
+                    {method}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/** Uploaded receipt shown right away (click for full size) — no extra "View proof" step. */
+function ReceiptImage({ url, receiptNo }) {
+    const [failed, setFailed] = useState(false);
+    useEffect(() => setFailed(false), [url]);
+    return (
+        <div className="text-left">
+            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                Uploaded Receipt
+            </div>
+            {!url ? (
+                <div className="bg-slate-100 rounded-xl p-4 text-center text-[12px] text-slate-500 italic">
+                    No receipt uploaded.
+                </div>
+            ) : (
+                <figure className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="block hover:opacity-90 transition" title="Open full size">
+                        {failed ? (
+                            <div className="p-4 text-center text-[12px] text-blue-600 font-semibold">
+                                <i className="fa-solid fa-file mr-1.5"></i> Open uploaded receipt
+                            </div>
+                        ) : (
+                            <img src={url} alt="Uploaded payment receipt" loading="lazy" onError={() => setFailed(true)}
+                                className="w-full max-h-[420px] object-contain bg-slate-50" />
+                        )}
+                    </a>
+                    {receiptNo && receiptNo !== "-" && (
+                        <figcaption className="px-3 py-2 border-t border-slate-100 text-[11.5px] text-slate-600 flex justify-between">
+                            <span>Ref No.</span>
+                            <span className="font-bold text-slate-900">{receiptNo}</span>
+                        </figcaption>
+                    )}
+                </figure>
+            )}
+        </div>
+    );
+}
+
 export default function BillingModals() {
     const [showEdit, setShowEdit] = useState(false);
     const [showSummary, setShowSummary] = useState(false);
@@ -342,22 +434,9 @@ export default function BillingModals() {
                             </div>
                         </div>
 
-                        {data.status === "Pending" && data.receipt_url && (
-                            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                                <div className="text-xs font-semibold text-slate-700 mb-2">
-                                    Proof of Payment
-                                </div>
-                                <a
-                                    href={data.receipt_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-2 border border-slate-200 bg-white rounded-lg p-3 text-[13px] text-slate-700 hover:bg-slate-100 transition"
-                                >
-                                    <i className="fa-solid fa-file text-blue-500"></i>
-                                    View Uploaded Proof
-                                </a>
-                            </div>
-                        )}
+                        <PaymentInfo data={data} />
+
+                        <ReceiptImage url={data.receipt_url} receiptNo={data.receipt_no} />
                     </div>
 
                     <div className="p-5 border-t border-slate-100 flex justify-between">
@@ -500,17 +579,12 @@ export default function BillingModals() {
                                 </div>
                             </div>
 
-                            {data.receipt_url && (
-                                <a
-                                    href={data.receipt_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="w-full border border-orange-300 bg-orange-100 text-orange-700 rounded-lg py-2 text-[12px] font-bold inline-flex items-center justify-center gap-2 hover:bg-orange-200 transition"
-                                >
-                                    <i className="fa-regular fa-image"></i> View
-                                    Uploaded Proof
-                                </a>
-                            )}
+                            <div className="w-full">
+                                <PaymentInfo data={data} />
+                            </div>
+                            <div className="w-full">
+                                <ReceiptImage url={data.receipt_url} receiptNo={data.receipt_no} />
+                            </div>
 
                             <div className="text-center mt-2">
                                 <p className="text-[11px] text-slate-500">

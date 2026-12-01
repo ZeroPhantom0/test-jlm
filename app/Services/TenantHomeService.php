@@ -66,7 +66,7 @@ class TenantHomeService
     // ============================================================
 
     private const ROOMS_PER_PAGE = 12;
-    public const ROOM_TYPES = ['Solo Room', 'Bedspace', 'Barkada Room'];
+    public const ROOM_TYPES = ['Solo Room', 'Barkada Room', 'Bedspace']; // display order on Explore
     private const ROOM_SORTS = ['recommended', 'price_asc', 'price_desc', 'beds', 'newest'];
     /** Availability filter → room status (every listed room still has a free bed). */
     private const ROOM_AVAILABILITY = ['available' => 'Available', 'reserved' => 'Reserved', 'occupied' => 'Occupied'];
@@ -122,7 +122,9 @@ class TenantHomeService
         $availability = $f['availability'] ?? null;
         $status = $availability ? self::ROOM_AVAILABILITY[$availability] : null;
 
-        $filtered = $available->filter(function ($c) use ($search, $min, $max, $types, $floor, $status) {
+        // Every listed room is browsable: fully occupied rooms still show,
+        // with their estimated availability (they just can't be booked yet).
+        $filtered = $listed->filter(function ($c) use ($search, $min, $max, $types, $floor, $status) {
             if ($search !== '' && ! str_contains(mb_strtolower($c['num'] . ' ' . $c['name']), $search)) return false;
             if ($min !== null && $c['price'] < $min) return false;
             if ($max !== null && $c['price'] > $max) return false;
@@ -142,6 +144,10 @@ class TenantHomeService
                 ['price', 'asc'],
             ]),
         };
+
+        // Bookable rooms first, occupied ones after (each group keeps its sort order)
+        [$open, $full] = $sorted->partition(fn ($c) => $c['is_available']);
+        $sorted = $open->concat($full);
 
         $total    = $sorted->count();
         $lastPage = max(1, (int) ceil($total / self::ROOMS_PER_PAGE));
@@ -163,6 +169,7 @@ class TenantHomeService
             ],
             'recommended'    => array_slice($scoring['rooms'], 0, 4),
             'totalAvailable' => $available->count(),
+            'totalListed'    => $listed->count(),
             'openBeds'       => (int) $available->sum('empty_beds'),
             'filters'        => [
                 'search'       => $f['search'] ?? '',
@@ -182,7 +189,7 @@ class TenantHomeService
                 'listedCounts' => collect(self::ROOM_TYPES)
                     ->mapWithKeys(fn ($t) => [$t => $listed->where('name', $t)->count()])
                     ->all(),
-                'floors'   => $available->pluck('floor')->unique()->sort()->values()->all(),
+                'floors'   => $listed->pluck('floor')->unique()->sort()->values()->all(),
                 'priceMin' => $prices->isEmpty() ? 0 : (float) $prices->min(),
                 'priceMax' => $prices->isEmpty() ? 0 : (float) $prices->max(),
                 // Rooms have no amenities column yet → no amenity filter/icons

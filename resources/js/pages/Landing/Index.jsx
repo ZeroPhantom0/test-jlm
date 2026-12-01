@@ -750,11 +750,20 @@ function RoomCard({ room }) {
                         <i className="bi bi-house-door" /> {room.total_beds}{" "}
                         {room.total_beds > 1 ? "Beds" : "Bed"}
                     </span>
+                    {/* Bedspace: live count of free beds (updates as beds are booked / freed) */}
+                    {room.empty_beds != null && (
+                        <span className={`beds-left ${room.empty_beds === 0 ? "beds-left--none" : room.empty_beds <= 2 ? "beds-left--low" : ""}`}>
+                            <i className="bi bi-person-check" />
+                            {room.empty_beds === 0
+                                ? "No beds left"
+                                : `${room.empty_beds} of ${room.total_beds} bed${room.total_beds === 1 ? "" : "s"} left`}
+                        </span>
+                    )}
                 </div>
 
                 {/* Reserved / Occupied status is already on the thumbnail badge,
                     so the box only adds what the badge can't: when it frees up. */}
-                {(room.status !== "Reserved" || room.next_booking) && (
+                {(room.status !== "Reserved" || room.next_booking || room.est_available) && (
                 <div
                     className={`availability-box ${
                         room.status === "Available"
@@ -774,8 +783,9 @@ function RoomCard({ room }) {
                             </>
                         )}
 
-                        {/* Occupied: when the first current occupant checks out */}
-                        {room.status === "Occupied" && (
+                        {/* Occupied (or Reserved while the guest inside still owes a
+                            balance): when the first current occupant checks out */}
+                        {(room.status === "Occupied" || (room.status === "Reserved" && room.est_available)) && (
                             <div className="availability-estimate">
                                 <small>
                                     <i className="bi bi-clock-history" />{" "}
@@ -791,7 +801,7 @@ function RoomCard({ room }) {
                         )}
 
                         {/* Reserved: free now, booked for upcoming dates */}
-                        {room.status === "Reserved" && room.next_booking && (
+                        {room.status === "Reserved" && !room.est_available && room.next_booking && (
                             <div className="availability-estimate">
                                 <small>
                                     <i className="bi bi-calendar-event" />{" "}

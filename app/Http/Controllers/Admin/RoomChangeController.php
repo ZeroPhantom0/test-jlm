@@ -11,6 +11,7 @@ use App\Events\ServiceRequestUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Services\BillingService;
+use App\Services\TenantMailer;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\RoomChangeRequest;
@@ -165,6 +166,11 @@ class RoomChangeController extends Controller
         event(new ReservationUpdated('updated', null));
         event(new ServiceRequestUpdated('room_change', 'approved', $roomChange->id));
 
+        // Emails — the same ones Billing sends when it verifies the fee
+        TenantMailer::roomChange($roomChange->fresh() ?? $roomChange, 'approved', $validated['admin_notes'] ?? null);
+        TenantMailer::paymentsApproved($confirmedIds);
+        TenantMailer::invoiceIssued($invoice);
+
         return response()->json([
             'success' => true,
             'message' => 'Room change request approved.' . ($invoice ? ' Invoice generated.' : ''),
@@ -192,6 +198,14 @@ class RoomChangeController extends Controller
 
         event(new ServiceRequestUpdated('room_change', 'rejected', $roomChangeRequest->id));
         BillingService::broadcastInvoiceChange('rejected', $voidedInvoiceIds);
+
+        // Emails — the same ones Billing sends when it rejects the fee
+        TenantMailer::roomChange($roomChangeRequest->fresh() ?? $roomChangeRequest, 'rejected', $validated['admin_notes'] ?? null);
+        foreach (\App\Models\Invoice::withTrashed()->whereIn('id', $voidedInvoiceIds)->get() as $voided) {
+            if ((float) $voided->pending_amount > 0 || $voided->receipt_path) {
+                TenantMailer::paymentRejected($voided, $validated['admin_notes'] ?? 'Room change request was not approved.');
+            }
+        }
 
         return response()->json([
             'success' => true,

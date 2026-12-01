@@ -46,7 +46,7 @@ export function PriceRange({ facets, filters, onChange }) {
     );
 }
 
-const ALL_TYPES = ["Solo Room", "Bedspace", "Barkada Room"];
+const ALL_TYPES = ["Solo Room", "Barkada Room", "Bedspace"]; // display order
 const TYPE_META = {
     "Solo Room": { label: "Solo", icon: "fa-solid fa-user", hint: "Whole room, 1–2 pax" },
     Bedspace: { label: "Bedspace", icon: "fa-solid fa-bed", hint: "Rent a single bed" },
@@ -55,7 +55,9 @@ const TYPE_META = {
 
 /** All three room types are always shown, with how many are open right now. */
 export function TypeChips({ facets, filters, onChange }) {
-    const types = facets.types?.length ? facets.types : ALL_TYPES;
+    // Always Solo → Barkada → Bedspace, whatever order the server lists them in
+    const order = (t) => { const i = ALL_TYPES.indexOf(t); return i === -1 ? ALL_TYPES.length : i; };
+    const types = [...(facets.types?.length ? facets.types : ALL_TYPES)].sort((a, b) => order(a) - order(b));
     const counts = facets.typeCounts || {};
     // One type at a time: picking another replaces it ("All types" clears it)
     const toggle = (t) => onChange({ type: filters.type.length === 1 && filters.type[0] === t ? [] : [t] });

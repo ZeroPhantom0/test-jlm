@@ -37,9 +37,14 @@ class LandingController extends Controller
         // 4. If not logged in, show the landing page as normal
         //    (rooms whose check-out just passed open first)
         \App\Services\ReservationExpiryService::runIfDue();
-        $rooms = Room::with(['virtualTour' => function ($q) {
-                $q->where('status', 'Published');
-            }])
+        $catalog = app(\App\Services\RoomCatalogService::class);
+        $rooms = Room::with([
+                'virtualTour' => function ($q) {
+                    $q->where('status', 'Published');
+                },
+                // Same occupants the tenant Explore page counts beds from
+                'tenants' => fn ($q) => $q->where('status', 'active')->with('approvedReservation'),
+            ])
             ->orderByRaw("FIELD(status, 'Available', 'Reserved', 'Occupied')")
             ->orderBy('room_number')
             ->get()
@@ -47,10 +52,17 @@ class LandingController extends Controller
             ->filter(function ($room) {
                 return $room->virtualTour !== null && $room->virtualTour->status === 'Published';
             })
-            ->map(function ($room) {
+            ->map(function ($room) use ($catalog) {
                 // Since we filtered, we know virtualTour is guaranteed to be Published here
                 $publishedTour = $room->virtualTour;
                 $availability  = $room->availabilityInfo();
+
+                // Bedspace: free beds right now (booked / occupied bunks are
+                // taken) — the same count as "N beds left" on Explore.
+                $slots     = $catalog->bedSlots($room);
+                $emptyBeds = $slots
+                    ? collect($slots)->where('status', 'Available')->count()
+                    : null;
 
                 return [
                     // Occupied → nearest check-out of current occupants;
@@ -65,6 +77,7 @@ class LandingController extends Controller
                     'room_type'   => $room->room_type,
                     'description' => $room->description,
                     'total_beds'  => $room->total_beds,
+                    'empty_beds'  => $emptyBeds, // null for Solo / Barkada (booked whole)
                     'daily_rent'  => (float) $room->daily_rent,
                     'status'      => $room->status,
 

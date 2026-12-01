@@ -11,6 +11,7 @@ use App\Events\ServiceRequestUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Services\BillingService;
+use App\Services\TenantMailer;
 use App\Models\StayExtensionRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -138,6 +139,13 @@ class StayExtensionController extends Controller
             event(new ReservationUpdated('updated', $reservation?->id));
             event(new ServiceRequestUpdated('stay_extension', 'approved', $stayExtensionRequest->id));
 
+            // Emails — the same ones Billing sends when it verifies the fee
+            TenantMailer::stayExtension($stayExtensionRequest->fresh() ?? $stayExtensionRequest, 'approved', $validated['admin_notes'] ?? null);
+            TenantMailer::paymentsApproved($confirmedIds);
+            if ($invoice && $invoice->wasRecentlyCreated) {
+                TenantMailer::invoiceIssued($invoice);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Stay extension approved.'
@@ -174,6 +182,14 @@ class StayExtensionController extends Controller
 
         event(new ServiceRequestUpdated('stay_extension', 'rejected', $stayExtensionRequest->id));
         BillingService::broadcastInvoiceChange('rejected', $voidedInvoiceIds);
+
+        // Emails — the same ones Billing sends when it rejects the fee
+        TenantMailer::stayExtension($stayExtensionRequest->fresh() ?? $stayExtensionRequest, 'rejected', $validated['admin_notes'] ?? null);
+        foreach (\App\Models\Invoice::withTrashed()->whereIn('id', $voidedInvoiceIds)->get() as $voided) {
+            if ((float) $voided->pending_amount > 0 || $voided->receipt_path) {
+                TenantMailer::paymentRejected($voided, $validated['admin_notes'] ?? 'Stay extension request was not approved.');
+            }
+        }
 
         return response()->json([
             'success' => true,

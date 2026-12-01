@@ -8,12 +8,18 @@ use Illuminate\Console\Command;
 
 class BackupDatabase extends Command
 {
-    protected $signature = 'backup:database {--auto : Mark as an automatic (scheduled) backup}';
+    protected $signature = 'backup:database
+        {--auto : Mark as an automatic (scheduled) backup}
+        {--if-due : Only back up when an automatic backup is due (used by the scheduler every minute)}';
 
     protected $description = 'Take a database snapshot (mysqldump) into storage/app/backups';
 
     public function handle(): int
     {
+        if ($this->option('if-due') && ! DatabaseBackup::autoDue()) {
+            return self::SUCCESS; // nothing due this minute
+        }
+
         $type  = $this->option('auto') ? 'auto' : 'manual';
         $entry = DatabaseBackup::run($type);
 

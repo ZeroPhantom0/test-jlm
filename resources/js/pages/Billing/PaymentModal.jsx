@@ -410,10 +410,10 @@ export default function PaymentModal() {
                                     </label>
                                     <label
                                         htmlFor="receipt-upload"
-                                        className="border border-dashed border-slate-200 rounded-lg py-3.5 text-center text-slate-400 text-xs cursor-pointer block hover:bg-slate-50 transition"
+                                        className={`w-full rounded-lg px-3 py-2.5 text-[13px] border bg-white border-slate-200 hover:border-slate-300 cursor-pointer flex items-center gap-2 transition ${receipt ? "text-slate-800" : "text-slate-400"}`}
                                     >
-                                        <i className="fa-solid fa-arrow-up-from-bracket mr-1.5"></i>
-                                        {receipt ? receipt.name : "Click to upload screenshot"}
+                                        <i className={`fa-solid ${receipt ? "fa-image text-emerald-600" : "fa-arrow-up-from-bracket"}`} aria-hidden="true"></i>
+                                        <span className="truncate">{receipt ? receipt.name : "Click to upload screenshot"}</span>
                                     </label>
                                     <input
                                         id="receipt-upload"

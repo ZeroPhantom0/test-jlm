@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\BillingService;
+use App\Services\TenantMailer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -228,6 +229,7 @@ class BillingController extends Controller
         ]);
 
         event(new InvoiceUpdated('created', $invoice->id));
+        TenantMailer::invoiceIssued($invoice); // email the tenant about the new bill
 
         return response()->json([
             'message' => 'Invoice created.',
@@ -551,14 +553,7 @@ class BillingController extends Controller
 
         if ($sendEmail && $invoice->exists && $invoice->status === 'Paid') {
             $this->notifyTenant($invoice, 'verified');
-            try {
-                $email = $this->getTenantEmail($invoice);
-                if ($email) {
-                    Mail::to($email)->queue(new PaymentApprovedMail($invoice->fresh()));
-                }
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            TenantMailer::paymentApproved($invoice);
         }
     }
 
@@ -667,11 +662,10 @@ class BillingController extends Controller
 
             $this->notifyTenant($invoice, 'verified');
 
+            // Payment email; the reservation / service approval email was
+            // queued by syncLinkedReservation / syncServiceRequests above.
             if ($status === 'Paid' || $status === 'Partial') {
-                $email = $this->getTenantEmail($invoice);
-                if ($email) {
-                    Mail::to($email)->queue(new PaymentApprovedMail($invoice->fresh()));
-                }
+                TenantMailer::paymentApproved($invoice);
             }
 
             event(new InvoiceUpdated('verified', $invoice->id));
@@ -723,6 +717,8 @@ class BillingController extends Controller
                     'proof_of_payment' => null,
                 ]);
                 $reservation->room?->syncStatus();
+                // Same email as rejecting it from the Reservations page
+                TenantMailer::reservationRejected($reservation, $validated['admin_notes']);
                 // Reservations pages (admin + tenant) drop it live
                 event(new \App\Events\ReservationUpdated('rejected', $reservation->id));
                 $invoices = Invoice::query()->forRef($reservation->reference_no)->whereIn('status', ['Unpaid', 'Partial', 'Pending'])->get();
@@ -771,21 +767,10 @@ class BillingController extends Controller
             DB::commit();
             $this->notifyTenant($invoice, 'rejected', $validated['admin_notes']);
 
-            $email = $this->getTenantEmail($invoice);
-            if ($email) {
-                try {
-                    $fresh = $invoice->fresh();
-                    if ($fresh) {
-                        Mail::to($email)->queue(new PaymentRejectedMail($fresh, $validated['admin_notes']));
-                    } else {
-                        // Invoice was removed with the rejected request: a queued
-                        // mail could not reload it, so send it now from memory.
-                        Mail::to($email)->sendNow(new PaymentRejectedMail($invoice, $validated['admin_notes']));
-                    }
-                } catch (\Throwable $e) {
-                    report($e);
-                }
-            }
+            // Payment rejected email (sent from memory if the invoice was removed
+            // with the request); the reservation / service rejection email was
+            // queued above, same as rejecting from those pages.
+            TenantMailer::paymentRejected($invoice, $validated['admin_notes']);
 
             event(new InvoiceUpdated('rejected', $invoice->id));
 
@@ -861,6 +846,9 @@ class BillingController extends Controller
             'date_paid'      => $inv->date_paid?->format('M j, Y'),
             'receipt_no'     => $inv->receipt_no,
             'tenant_note'    => null,
+            // View modal: where the bill came from + full / partial payment
+            'source'         => $inv->source(),
+            'payment_type'   => $inv->paymentType(),
         ];
     }
 
@@ -962,16 +950,7 @@ class BillingController extends Controller
         // Same follow-ups as approving from the Reservations page. Both are
         // delivered after the transaction commits.
         event(new \App\Events\ReservationUpdated('approved', $reservation->id));
-        $email = $reservation->email ?? $reservation->user?->email;
-        if ($email) {
-            DB::afterCommit(function () use ($email, $reservation) {
-                try {
-                    Mail::to($email)->queue(new \App\Mail\ReservationApprovedMail($reservation->fresh()));
-                } catch (\Throwable $e) {
-                    report($e);
-                }
-            });
-        }
+        TenantMailer::reservationApproved($reservation);
     }
 
     /**
@@ -998,6 +977,7 @@ class BillingController extends Controller
                 if ($result['applied']) {
                     event(new \App\Events\ReservationUpdated('updated', null));
                     event(new \App\Events\ServiceRequestUpdated('room_change', 'approved', $roomChange->id));
+                    TenantMailer::roomChange($roomChange->fresh() ?? $roomChange, 'approved');
                 }
             }
         }
@@ -1010,6 +990,7 @@ class BillingController extends Controller
                 $reservation = \App\Services\ServiceRequestApproval::applyStayExtension($stayExtension, Auth::id());
                 event(new \App\Events\ReservationUpdated('updated', $reservation?->id));
                 event(new \App\Events\ServiceRequestUpdated('stay_extension', 'approved', $stayExtension->id));
+                TenantMailer::stayExtension($stayExtension->fresh() ?? $stayExtension, 'approved');
             }
         }
     }
@@ -1034,6 +1015,7 @@ class BillingController extends Controller
                     'processed_at' => now(),
                 ]);
                 event(new \App\Events\ServiceRequestUpdated('room_change', 'rejected', $roomChange->id));
+                TenantMailer::roomChange($roomChange, 'rejected', $reason);
                 return $roomChange->reference_no;
             }
         }
@@ -1049,6 +1031,7 @@ class BillingController extends Controller
                     'processed_at' => now(),
                 ]);
                 event(new \App\Events\ServiceRequestUpdated('stay_extension', 'rejected', $stayExtension->id));
+                TenantMailer::stayExtension($stayExtension, 'rejected', $reason);
                 return $stayExtension->reference_no;
             }
         }

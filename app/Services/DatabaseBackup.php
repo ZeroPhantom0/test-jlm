@@ -15,7 +15,8 @@ use Symfony\Component\Process\Process;
  *   history.json   one entry per attempt (manual or auto, success or failed)
  *
  * Automatic backups run from the scheduler (bootstrap/app.php), so keep
- * `php artisan schedule:work` running.
+ * `php artisan schedule:work` running locally, and on a server (e.g. Hostinger)
+ * add a cron job every minute: `cd /path/to/app && php artisan schedule:run`.
  */
 class DatabaseBackup
 {
@@ -75,6 +76,83 @@ class DatabaseBackup
         \App\Events\BackupsUpdated::send();
 
         return self::settings();
+    }
+
+    // ───────────────────────── Scheduler health ─────────────────────────
+
+    /** Called every minute by the scheduler (bootstrap/app.php). */
+    public static function beat(): void
+    {
+        self::writeJson('scheduler.json', ['last_run' => now()->toIso8601String()]);
+    }
+
+    /**
+     * Is the server's cron running `php artisan schedule:run`?
+     *
+     * @return array{running: bool, last_run: ?string, last_run_label: ?string}
+     */
+    public static function schedulerStatus(): array
+    {
+        $last = self::readJson('scheduler.json')['last_run'] ?? null;
+        $at   = $last ? \Illuminate\Support\Carbon::parse($last) : null;
+
+        return [
+            // Every minute when healthy; allow a few missed ticks
+            'running'        => $at !== null && $at->gt(now()->subMinutes(5)),
+            'last_run'       => $last,
+            'last_run_label' => $at?->timezone(config('app.timezone'))->format('M j, Y g:i A'),
+        ];
+    }
+
+    /**
+     * Is an automatic backup due right now?
+     *
+     * The scheduler checks this EVERY minute instead of firing only at the
+     * exact cron minute (00:00, 12:00, ...). Shared hosting cron (Hostinger)
+     * can skip or delay a minute; with an exact-minute schedule that silently
+     * loses the backup until the next slot. Here a missed minute just means
+     * the backup runs on the next tick.
+     *
+     * Due = the latest scheduled time has passed and no automatic attempt
+     * (successful or failed) has been made since then. A failed attempt is
+     * not retried every minute; it waits for the next scheduled time.
+     */
+    public static function autoDue(): bool
+    {
+        $expr = self::cron();
+        if (! $expr) return false;
+
+        $tz   = config('app.timezone');
+        $slot = \Illuminate\Support\Carbon::instance(
+            (new \Cron\CronExpression($expr))->getPreviousRunDate(now($tz), 0, true, $tz)
+        );
+
+        $last = self::lastAuto();
+        $since = $last ? \Illuminate\Support\Carbon::parse($last['created_at']) : null;
+
+        return $since === null || $since->lt($slot);
+    }
+
+    /** Newest automatic backup attempt (success or failed), or null. */
+    public static function lastAuto(): ?array
+    {
+        foreach (self::readJson('history.json') ?: [] as $e) {
+            if (($e['type'] ?? null) === 'auto') return $e;
+        }
+
+        return null;
+    }
+
+    /** Next scheduled automatic backup time (label), or null when off. */
+    public static function nextAutoLabel(): ?string
+    {
+        $expr = self::cron();
+        if (! $expr) return null;
+        $tz = config('app.timezone');
+
+        return \Illuminate\Support\Carbon::instance(
+            (new \Cron\CronExpression($expr))->getNextRunDate(now($tz), 0, false, $tz)
+        )->format('M j, Y g:i A');
     }
 
     /** Cron expression for the scheduler, or null when automatic backups are off. */
