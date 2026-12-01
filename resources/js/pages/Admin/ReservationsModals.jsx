@@ -495,7 +495,7 @@ export default function ReservationsModals() {
                         ) : data.hasCompanion ? (
                             <p className="text-[11px] text-slate-500 mt-1.5 bg-white border border-slate-100 p-2 rounded inline-block">
                                 <i className="fa-solid fa-user-group mr-1"></i>{" "}
-                                With companion (+₱150)
+                                With companion (+₱150 / night)
                             </p>
                         ) : null}
                     </div>

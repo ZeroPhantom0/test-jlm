@@ -35,7 +35,7 @@ class BillingController extends Controller
 
         $rejectedRefs = \App\Models\Reservation::whereIn('status', ['Rejected', 'Cancelled'])->pluck('reference_no')->toArray();
 
-        $query = Invoice::query()->latest();
+        $query = Invoice::query()->notArchived()->latest();
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -97,7 +97,7 @@ class BillingController extends Controller
     {
         $request->validate(['status' => ['nullable', 'string', 'max:30']]);
         $status = $request->query('status');
-        $query = Invoice::query()->latest();
+        $query = Invoice::query()->notArchived()->latest();
 
         if (! empty($status)) {
             $query->where('status', $status);

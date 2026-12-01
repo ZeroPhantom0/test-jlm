@@ -60,8 +60,8 @@ final class InputRules
     /** Letters (any language), spaces, dots, apostrophes, hyphens: "Ma. Clara O'Neil-Cruz Jr." */
     public const NAME_REGEX = "/^[\pL\pM][\pL\pM\s.'\-]*$/u";
 
-    /** Exactly 11 digits, e.g. 09123456789. */
-    public const PHONE_REGEX = '/^[0-9]{11}$/';
+    /** PH mobile: 11 digits starting with 09, e.g. 09123456789. */
+    public const PHONE_REGEX = '/^09[0-9]{9}$/';
 
     /** Alphanumeric references, allowing dashes, spaces and slashes inside. */
     public const REFERENCE_REGEX = '/^[A-Za-z0-9][A-Za-z0-9\-\/ ]*$/';

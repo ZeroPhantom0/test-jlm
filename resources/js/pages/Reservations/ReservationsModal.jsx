@@ -7,7 +7,9 @@ import GcashQr from "../../components/GcashQr";
 import RefNoInput from "../../components/RefNoInput";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 import { onlyDigits } from '../../utils/numericInput';
+import { onlyName, validateName } from '../../utils/validation';
 import BookingDatePicker, { ymd } from "../../components/BookingDatePicker";
+import TimeInput12 from "../../components/TimeInput12";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -307,6 +309,7 @@ export default function ReservationsModal() {
                     num_extra_mattresses: 0,
                     companion_names: Array(defaultOccupants - 1).fill(""),
                 });
+                setTouchedCompanions({});
                 setNeedsReceiptReupload(false);
                 setShowReserve(true);
                 return;
@@ -392,7 +395,7 @@ export default function ReservationsModal() {
 
     const companionFee = isBarkadaRoom
         ? extraMattresses * 150
-        : form.has_companion
+        : form.has_companion && !isBedspace
           ? 150
           : 0;
 
@@ -438,11 +441,21 @@ export default function ReservationsModal() {
         }));
     };
 
+    // Companion names: letters only, with the error shown under the field as
+    // soon as it is typed in or left (not only on submit).
+    const [touchedCompanions, setTouchedCompanions] = useState({});
+    const touchCompanion = (index) =>
+        setTouchedCompanions((t) => (t[index] ? t : { ...t, [index]: true }));
     const handleCompanionNameChange = (index, value) => {
         const newNames = [...form.companion_names];
-        newNames[index] = value;
+        newNames[index] = onlyName(value);
         updateField("companion_names", newNames);
+        touchCompanion(index);
     };
+    const companionError = (index) =>
+        touchedCompanions[index]
+            ? validateName(form.companion_names[index], `Companion ${index + 1} name`)
+            : "";
 
     const minCheckOutDate = useMemo(() => {
         if (!form.check_in_date) return "";
@@ -611,8 +624,14 @@ export default function ReservationsModal() {
         }
 
         if (isBarkadaRoom && form.num_occupants > 1) {
-            const missingNames = form.companion_names.some((n) => !n.trim());
-            if (missingNames) {
+            const badNames = form.companion_names.some(
+                (n, i) => validateName(n, `Companion ${i + 1} name`),
+            );
+            if (badNames) {
+                // Show the message under every companion field that needs it
+                setTouchedCompanions(
+                    Object.fromEntries(form.companion_names.map((_, i) => [i, true])),
+                );
                 alert("Please fill in all companion names.");
                 return;
             }
@@ -974,16 +993,10 @@ export default function ReservationsModal() {
                                         Check-in Time{" "}
                                         <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
-                                        type="time"
+                                    <TimeInput12
+                                        ariaLabel="Check-in time"
                                         value={form.check_in_time}
-                                        onChange={(e) =>
-                                            updateField(
-                                                "check_in_time",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-blue-400"
+                                        onChange={(v) => updateField("check_in_time", v)}
                                     />
                                 </div>
                             </div>
@@ -1011,16 +1024,10 @@ export default function ReservationsModal() {
                                         Check-out Time{" "}
                                         <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
-                                        type="time"
+                                    <TimeInput12
+                                        ariaLabel="Check-out time"
                                         value={form.check_out_time}
-                                        onChange={(e) =>
-                                            updateField(
-                                                "check_out_time",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-blue-400"
+                                        onChange={(v) => updateField("check_out_time", v)}
                                     />
                                 </div>
                             </div>
@@ -1180,8 +1187,19 @@ export default function ReservationsModal() {
                                                     e.target.value,
                                                 )
                                             }
-                                            className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:border-blue-400"
+                                            onBlur={() => touchCompanion(idx)}
+                                            aria-invalid={!!companionError(idx)}
+                                            className={`w-full bg-white border rounded-lg px-3 py-2 text-[13px] outline-none ${
+                                                companionError(idx)
+                                                    ? "border-rose-400 focus:border-rose-500"
+                                                    : "border-slate-200 focus:border-blue-400"
+                                            }`}
                                         />
+                                        {companionError(idx) && (
+                                            <p role="alert" className="text-[11.5px] text-rose-600 mt-1">
+                                                {companionError(idx)}
+                                            </p>
+                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -1289,7 +1307,7 @@ export default function ReservationsModal() {
                                     </span>
                                 </label>
                                 <p className="text-[12px] text-blue-500 ml-7 mt-1">
-                                    Extra mattress fee: ₱150.00 per companion
+                                    Extra mattress fee: ₱150.00 per night
                                 </p>
                             </div>
                         )}
@@ -1496,10 +1514,14 @@ export default function ReservationsModal() {
                                             .00
                                         </strong>
                                     </div>
-                                    {form.has_companion && (
+                                    {companionFee > 0 && (
                                         <div className="flex justify-between text-[12px] text-slate-700 mb-2">
-                                            <span>Companion Fee:</span>
-                                            <strong>₱{companionFee}.00</strong>
+                                            <span>
+                                                Companion Fee: ₱{companionFee} × ({days}) night(s)
+                                            </span>
+                                            <strong>
+                                                ₱{(companionFee * days).toLocaleString()}.00
+                                            </strong>
                                         </div>
                                     )}
                                     <div className="flex justify-between text-[14px] font-extrabold text-slate-900 border-t border-slate-300 pt-2.5 mt-2.5">

@@ -15,7 +15,9 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\DatabaseBackup;
+use App\Services\RecordArchive;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -55,21 +57,10 @@ class SettingsController extends Controller
             'maintenance' => MaintenanceRequest::count(),
         ];
 
-        // Real archive candidate counts (for the archive checkboxes)
-        $archiveCandidates = [
-            'maintenance' => MaintenanceRequest::where('status', 'Completed')
-                                ->where('updated_at', '<', now()->subMonths(6))
-                                ->count(),
-            'reservations' => Reservation::where('status', 'Approved')
-                                ->where('updated_at', '<', now()->subYear())
-                                ->count(),
-            'billing'      => Invoice::where('status', 'Paid')
-                                ->where('updated_at', '<', now()->subYears(2))
-                                ->count(),
-            'announcements' => Announcement::where('is_published', false)
-                                ->where('created_at', '<', now()->subDays(90))
-                                ->count(),
-        ];
+        // Archive Records: what can be archived now, and what already is
+        $archiveCandidates = RecordArchive::candidateCounts();
+        $archivedCounts    = RecordArchive::archivedCounts();
+        $archivedRecords   = RecordArchive::recent();
 
         // Database backups (Data Management → Backup Database)
         $backups        = DatabaseBackup::list();
@@ -77,7 +68,7 @@ class SettingsController extends Controller
         $backupSettings = DatabaseBackup::settings();
 
         return view('admin.settings', compact(
-            'user', 'personalInfo', 'stats', 'backups', 'backupSummary', 'backupSettings', 'archiveCandidates'
+            'user', 'personalInfo', 'stats', 'backups', 'backupSummary', 'backupSettings', 'archiveCandidates', 'archivedCounts', 'archivedRecords'
         ));
     }
 
@@ -99,7 +90,7 @@ class SettingsController extends Controller
                 'date'         => $b['date'],
                 'time'         => $b['time'],
                 'size_label'   => $b['size_label'],
-                'download_url' => $b['downloadable'] ? route('admin.settings.download-backup', $b['name']) : null,
+                'download_url' => $b['downloadable'] ? route('admin.settings.download-backup', pathinfo($b['name'], PATHINFO_FILENAME)) : null,
             ], $backups),
         ]);
     }
@@ -393,10 +384,11 @@ class SettingsController extends Controller
     /**
      * Download a specific database backup.
      */
-    public function downloadBackup($filename)
+    public function downloadBackup($name)
     {
+        // The URL carries the name without ".sql" (hosts often 403 *.sql URLs).
         // Security: strip any path traversal attempts
-        $filename = basename($filename);
+        $filename = basename(preg_replace('/\.sql$/', '', $name)) . '.sql';
         $path = DatabaseBackup::dir() . DIRECTORY_SEPARATOR . $filename;
 
         if (!str_ends_with($filename, '.sql') || !File::exists($path)) {
@@ -532,60 +524,66 @@ class SettingsController extends Controller
     }
 
     /**
-     * Archive old records (soft-mark instead of hard-delete).
+     * Archive old, finished records: stamps archived_at, nothing is deleted
+     * or changed (see RecordArchive). Fully reversible with restoreArchived().
      */
     public function archiveRecords(Request $request)
     {
-        $request->validate([
-            'types'   => ['nullable', 'array', 'max:10'],
-            'types.*' => ['string', 'max:30'],
+        $validated = $request->validate([
+            'types'   => ['nullable', 'array', 'max:' . count(RecordArchive::TYPES)],
+            'types.*' => ['string', Rule::in(RecordArchive::TYPES)],
         ]);
-        $types = $request->input('types', []);
+        $types = array_values(array_unique($validated['types'] ?? []));
 
         if (empty($types)) {
             return $this->backToTab('data', 'error', 'No records selected for archiving.');
         }
 
-        $count = 0;
-
-        DB::beginTransaction();
         try {
-            if (in_array('maintenance', $types, true)) {
-                $count += MaintenanceRequest::where('status', 'Completed')
-                    ->where('updated_at', '<', now()->subMonths(6))
-                    ->update(['status' => 'Archived']);
-            }
-            if (in_array('reservations', $types, true)) {
-                $count += Reservation::where('status', 'Approved')
-                    ->where('updated_at', '<', now()->subYear())
-                    ->update(['status' => 'Archived']);
-            }
-            if (in_array('billing', $types, true)) {
-                // Soft-archive: mark status instead of deleting
-                $count += Invoice::where('status', 'Paid')
-                    ->where('updated_at', '<', now()->subYears(2))
-                    ->update(['status' => 'Archived']);
-            }
-            if (in_array('announcements', $types, true)) {
-                // Soft-archive: unpublish (adjust to is_archived column if added)
-                $count += Announcement::where('is_published', false)
-                    ->where('created_at', '<', now()->subDays(90))
-                    ->update(['is_published' => false]);
-            }
-
-            AuditLogger::log([
-                'action'       => 'ARCHIVE',
-                'module'       => 'SYSTEM',
-                'description'  => 'Archived ' . $count . ' old records',
-                'status'       => 'success',
-            ]);
-
-            DB::commit();
-            return $this->backToTab('data', 'success', $count . ' records archived successfully.');
+            $done = DB::transaction(fn () => collect($types)
+                ->mapWithKeys(fn ($t) => [$t => RecordArchive::archive($t)])
+                ->filter());
         } catch (\Throwable $e) {
-            DB::rollBack();
             report($e);
-            return $this->backToTab('data', 'error', 'Archiving failed: ' . $e->getMessage());
+            return $this->backToTab('data', 'error', 'Archiving failed. Nothing was changed. Please try again.');
         }
+
+        $count = $done->sum();
+        AuditLogger::log([
+            'action'      => 'ARCHIVE',
+            'module'      => 'SYSTEM',
+            'description' => 'Archived ' . $count . ' old record(s)'
+                . ($done->isNotEmpty() ? ' (' . $done->map(fn ($n, $t) => "$t: $n")->implode(', ') . ')' : ''),
+            'status'      => 'success',
+        ]);
+
+        return $this->backToTab('data', 'success', $count === 0
+            ? 'Nothing to archive: no records are old enough.'
+            : $count . ' record(s) archived. You can restore them any time under Archived Records.');
+    }
+
+    /**
+     * Restore archived records: one (type + id) or all of a type (type only).
+     */
+    public function restoreArchived(Request $request)
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'string', Rule::in(RecordArchive::TYPES)],
+            'id'   => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $count = RecordArchive::restore($validated['type'], $validated['id'] ?? null);
+
+        AuditLogger::log([
+            'action'      => 'RESTORE',
+            'module'      => 'SYSTEM',
+            'description' => 'Restored ' . $count . ' archived ' . $validated['type'] . ' record(s)'
+                . (isset($validated['id']) ? ' (#' . $validated['id'] . ')' : ''),
+            'status'      => 'success',
+        ]);
+
+        return $this->backToTab('data', $count ? 'success' : 'error', $count
+            ? $count . ' record(s) restored to the active lists.'
+            : 'That record is no longer archived.');
     }
 }

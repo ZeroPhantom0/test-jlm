@@ -272,6 +272,31 @@ class BillingService
     }
 
     /**
+     * The payment behind a room change / stay extension, for the tenant's
+     * "Request Details" modal. Null when no invoice carries the reference
+     * (e.g. withdrawn with a cancelled request).
+     */
+    public static function paymentSummaryForRef(?string $ref): ?array
+    {
+        $inv = self::invoicesForRef($ref)->last();
+        if (! $inv) {
+            return null;
+        }
+
+        return [
+            'transaction_no' => $inv->transaction_no,
+            'method'         => $inv->payment_method ?: 'GCash',
+            'receipt_no'     => $inv->receipt_no,
+            'total'          => (float) $inv->total_amount,
+            'paid'           => self::submittedAmount($inv) ?: (float) $inv->total_amount,
+            'balance'        => (float) $inv->balance,
+            'status'         => $inv->status,
+            'date_paid'      => $inv->date_paid ? \Carbon\Carbon::parse($inv->date_paid)->format('M j, Y') : null,
+            'proof_url'      => $inv->receipt_path ? Storage::url($inv->receipt_path) : null,
+        ];
+    }
+
+    /**
      * Invoices whose description carries exactly this reference ("#SE-1"
      * must not match "#SE-12"). Soft-deleted invoices are excluded.
      *

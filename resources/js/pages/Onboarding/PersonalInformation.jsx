@@ -4,6 +4,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import CameraCaptureModal from '../../components/CameraCaptureModal';
 import { LIMITS } from "../../utils/inputLimits";
 import { onlyPhone } from '../../utils/numericInput';
+import { onlyName, validateName, validateEmail, validatePhone } from '../../utils/validation';
 
 const DRAFT_KEY = 'jlm_onboarding_personal_draft';
 
@@ -31,7 +32,32 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
         profile_picture:  null,
     };
 
-    const { data, setData, post, processing, errors } = useForm(initial);
+    const { data, setData, post, processing, errors, clearErrors } = useForm(initial);
+
+    // Live validation: a field shows its error as soon as it is typed in or
+    // left, not only after pressing Next Step.
+    const [touched, setTouched] = useState({});
+    const [submitAttempted, setSubmitAttempted] = useState(false);
+    const clientErrors = {
+        fullname:         validateName(data.fullname, 'Full name'),
+        email:            validateEmail(data.email),
+        contact_number:   validatePhone(data.contact_number, 'Contact number'),
+        emergency_name:   validateName(data.emergency_name, 'Contact name'),
+        emergency_number: validatePhone(data.emergency_number, 'Contact number'),
+    };
+    const hasClientErrors = Object.values(clientErrors).some(Boolean);
+    const change = (field, value) => {
+        setData(field, value);
+        setTouched((t) => (t[field] ? t : { ...t, [field]: true }));
+        if (errors[field]) clearErrors(field);
+    };
+    const blur = (field) => setTouched((t) => ({ ...t, [field]: true }));
+    const errorFor = (field) =>
+        errors[field] || ((touched[field] || submitAttempted) ? clientErrors[field] : '');
+    const errorText = (field) => {
+        const msg = errorFor(field);
+        return msg ? <p role="alert" style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{msg}</p> : null;
+    };
 
     const [previewUrl, setPreviewUrl] = useState(
         profilePreviewUrl
@@ -106,6 +132,8 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        setSubmitAttempted(true);
+        if (hasClientErrors) return;
         post('/personal-information', {
             forceFormData: true,
             onSuccess: () => {
@@ -183,7 +211,7 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
 
                 {/* RIGHT */}
                 <div className="personal-right">
-                    <form className="personal-form-container" onSubmit={handleSubmit}>
+                    <form className="personal-form-container" onSubmit={handleSubmit} noValidate>
                         <h2>Personal Information</h2>
                         <p className="personal-subtitle">Tell us about yourself to get started</p>
 
@@ -241,10 +269,12 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                     name="fullname"
                                     placeholder="Juan Dela Cruz"
                                     maxLength={LIMITS.NAME} value={data.fullname}
-                                    onChange={(e) => setData('fullname', e.target.value)}
+                                    onChange={(e) => change('fullname', onlyName(e.target.value))}
+                                    onBlur={() => blur('fullname')}
+                                    aria-invalid={!!errorFor('fullname')}
                                 />
                             </div>
-                            {errors.fullname && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.fullname}</p>}
+                            {errorText('fullname')}
                         </div>
 
                         {/* EMAIL + CONTACT */}
@@ -259,10 +289,12 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                         name="email"
                                         placeholder="juan@example.com"
                                         maxLength={LIMITS.EMAIL} value={data.email}
-                                        onChange={(e) => setData('email', e.target.value)}
+                                        onChange={(e) => change('email', e.target.value)}
+                                        onBlur={() => blur('email')}
+                                        aria-invalid={!!errorFor('email')}
                                     />
                                 </div>
-                                {errors.email && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.email}</p>}
+                                {errorText('email')}
                             </div>
                             <div className="personal-form-group">
                                 <label htmlFor="contactNumber">Contact Number *</label>
@@ -275,10 +307,12 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                         placeholder="09123456789"
                                         maxLength={LIMITS.PHONE} value={data.contact_number}
                                         inputMode="tel"
-                                        onChange={(e) => setData('contact_number', onlyPhone(e.target.value))}
+                                        onChange={(e) => change('contact_number', onlyPhone(e.target.value))}
+                                        onBlur={() => blur('contact_number')}
+                                        aria-invalid={!!errorFor('contact_number')}
                                     />
                                 </div>
-                                {errors.contact_number && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.contact_number}</p>}
+                                {errorText('contact_number')}
                             </div>
                         </div>
 
@@ -310,10 +344,12 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                             name="emergency_name"
                                             placeholder="Maria Dela Cruz"
                                             maxLength={LIMITS.NAME} value={data.emergency_name}
-                                            onChange={(e) => setData('emergency_name', e.target.value)}
+                                            onChange={(e) => change('emergency_name', onlyName(e.target.value))}
+                                            onBlur={() => blur('emergency_name')}
+                                            aria-invalid={!!errorFor('emergency_name')}
                                         />
                                     </div>
-                                    {errors.emergency_name && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.emergency_name}</p>}
+                                    {errorText('emergency_name')}
                                 </div>
                                 <div className="personal-form-group">
                                     <label htmlFor="emergencyNumber">Contact Number *</label>
@@ -325,10 +361,12 @@ export default function PersonalInformation({ user, personalInfo, profilePreview
                                             placeholder="09987654321"
                                             maxLength={LIMITS.PHONE} value={data.emergency_number}
                                             inputMode="tel"
-                                            onChange={(e) => setData('emergency_number', onlyPhone(e.target.value))}
+                                            onChange={(e) => change('emergency_number', onlyPhone(e.target.value))}
+                                            onBlur={() => blur('emergency_number')}
+                                            aria-invalid={!!errorFor('emergency_number')}
                                         />
                                     </div>
-                                    {errors.emergency_number && <p style={{ color: '#e11d48', fontSize: 12, marginTop: 6 }}>{errors.emergency_number}</p>}
+                                    {errorText('emergency_number')}
                                 </div>
                             </div>
                         </div>

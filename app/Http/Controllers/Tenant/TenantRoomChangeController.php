@@ -72,6 +72,8 @@ class TenantRoomChangeController extends Controller
                     'availability'   => ucfirst(strtolower($r->availability ?? 'Available')),
                     'reason'         => $r->reason,
                     'occupants'      => $r->occupantsSummary(),
+                    'admin_notes'    => $r->admin_notes ?? '',
+                    'payment'        => BillingService::paymentSummaryForRef($r->reference_no),
                     'status'         => $r->status,
                     // NEW FIELDS for viewing receipt:
                     'payment_reference' => $invoice?->receipt_no,
@@ -348,6 +350,8 @@ class TenantRoomChangeController extends Controller
                     'availability' => ucfirst(strtolower($r->availability ?? 'Available')),
                     'reason' => $r->reason,
                     'occupants' => $r->occupantsSummary(),
+                    'admin_notes' => $r->admin_notes ?? '',
+                    'payment' => BillingService::paymentSummaryForRef($r->reference_no),
                     'status' => $r->status,
                     'payment_reference' => $invoice?->receipt_no,
                     'payment_amount'    => $invoice?->total_amount ?? 0,

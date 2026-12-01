@@ -7,6 +7,8 @@ import GcashQr from "../../components/GcashQr";
 import RefNoInput from "../../components/RefNoInput";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 import OccupantsList from "../../components/OccupantsList";
+import { onlyName, validateName } from "../../utils/validation";
+import ServicePaymentDetails from "../../components/tenant/ServicePaymentDetails";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -155,6 +157,7 @@ export default function RoomChangeModals() {
         const handler = (e) => {
             if (e.target.closest('#open-new-room-change')) {
                 setForm(EMPTY_FORM);
+                setTouchedCompanions({});
                 setSelectedRoomData(null);
                 setReceipt(null);
                 setReferenceNo('');
@@ -208,6 +211,7 @@ export default function RoomChangeModals() {
         if (!document.getElementById('open-new-room-change')) return;
         const room = availableRooms.find((r) => String(r.id) === String(wanted));
         setForm(formForRoom(room));
+        setTouchedCompanions({});
         setSelectedRoomData(room || null);
         setReceipt(null);
         setReferenceNo('');
@@ -245,12 +249,23 @@ export default function RoomChangeModals() {
         });
     };
 
-    const handleCompanionNameChange = (index, value) =>
+    // Companion names: letters only, error shown as soon as the field is
+    // typed in or left (not only on submit).
+    const [touchedCompanions, setTouchedCompanions] = useState({});
+    const touchCompanion = (index) =>
+        setTouchedCompanions((t) => (t[index] ? t : { ...t, [index]: true }));
+    const handleCompanionNameChange = (index, value) => {
         setForm((f) => {
             const names = [...f.companion_names];
-            names[index] = value;
+            names[index] = onlyName(value);
             return { ...f, companion_names: names };
         });
+        touchCompanion(index);
+    };
+    const companionError = (index) =>
+        touchedCompanions[index]
+            ? validateName(form.companion_names[index], `Companion ${index + 1} name`)
+            : '';
 
     // ============================================================
     // OCR Receipt Upload
@@ -308,7 +323,8 @@ export default function RoomChangeModals() {
                 alert(`Number of occupants must be between 1 and ${maxPax}.`);
                 return;
             }
-            if (form.companion_names.some((n) => !n.trim())) {
+            if (form.companion_names.some((n, i) => validateName(n, `Companion ${i + 1} name`))) {
+                setTouchedCompanions(Object.fromEntries(form.companion_names.map((_, i) => [i, true])));
                 alert('Please fill in all companion names.');
                 return;
             }
@@ -588,8 +604,17 @@ export default function RoomChangeModals() {
                                                 maxLength={LIMITS.NAME}
                                                 value={name}
                                                 onChange={(e) => handleCompanionNameChange(idx, e.target.value)}
-                                                className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[13px] outline-none focus:border-blue-400"
+                                                onBlur={() => touchCompanion(idx)}
+                                                aria-invalid={!!companionError(idx)}
+                                                className={`w-full bg-white border rounded-lg px-3 py-2 text-[13px] outline-none ${
+                                                    companionError(idx)
+                                                        ? 'border-rose-400 focus:border-rose-500'
+                                                        : 'border-slate-200 focus:border-blue-400'
+                                                }`}
                                             />
+                                            {companionError(idx) && (
+                                                <p role="alert" className="text-[11.5px] text-rose-600 mt-1">{companionError(idx)}</p>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
@@ -823,20 +848,7 @@ export default function RoomChangeModals() {
                             </div>
                         </div>
 
-                        {/* Payment info if pending/approved */}
-                        {request.status !== 'Rejected' && (
-                            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                                <div className="flex items-center gap-2 text-[13px] font-bold text-amber-800 mb-2">
-                                    <i className="fa-solid fa-receipt"></i>
-                                    Payment Status
-                                </div>
-                                <p className="text-[12px] text-amber-700 leading-relaxed">
-                                    {request.status === 'Pending' 
-                                        ? "Your payment proof is currently being verified by the admin."
-                                        : "Your room change request and payment have been approved."}
-                                </p>
-                            </div>
-                        )}
+                        <ServicePaymentDetails payment={request.payment} />
 
                         {/* Rejection Reason */}
                         {request.status === 'Rejected' && request.admin_notes && (

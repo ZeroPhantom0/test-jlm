@@ -32,7 +32,7 @@ class OcrSpaceClient
      * Read the text in an image. Returns null when OCR.space could not be
      * reached or failed (not the same as "read fine, found nothing" = '').
      *
-     * @param  array{table?: bool, engines?: string[]}  $options
+     * @param  array{table?: bool, engines?: string[], timeout?: int}  $options
      */
     public function read(string $bytes, string $name = 'image.jpg', array $options = []): ?string
     {
@@ -49,9 +49,11 @@ class OcrSpaceClient
         $table = (bool) ($options['table'] ?? false);
         $text  = null;
 
+        $timeout = (int) ($options['timeout'] ?? config('ocr-space.timeout', 30));
+
         // Engine 2 first; engine 1 as a second opinion if 2 errors or reads nothing
         foreach ($options['engines'] ?? ['2', '1'] as $engine) {
-            $result = $this->call($bytes, $name, $engine, $table);
+            $result = $this->call($bytes, $name, $engine, $table, $timeout);
             if ($result !== null && trim($result) !== '') {
                 return $result;
             }
@@ -61,10 +63,11 @@ class OcrSpaceClient
         return $text;
     }
 
-    private function call(string $bytes, string $name, string $engine, bool $table): ?string
+    private function call(string $bytes, string $name, string $engine, bool $table, int $timeout): ?string
     {
         try {
-            $response = Http::timeout((int) config('ocr-space.timeout', 60))
+            $response = Http::connectTimeout(min(10, $timeout))
+                ->timeout($timeout)
                 ->withHeaders(['apikey' => $this->apiKey()])
                 ->asMultipart()
                 ->attach('file', $bytes, $name)

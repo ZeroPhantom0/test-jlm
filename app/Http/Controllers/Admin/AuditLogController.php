@@ -107,7 +107,7 @@ class AuditLogController extends Controller
             $query->chunk(500, function ($logs) use ($handle) {
                 foreach ($logs as $log) {
                     fputcsv($handle, [
-                        $log->created_at?->format('Y-m-d H:i:s'),
+                        $log->created_at?->format('Y-m-d g:i:s A'),
                         $log->action,
                         $log->module,
                         $log->description,

@@ -2,7 +2,7 @@
 @section('title', 'Messages')
 
 @section('content')
-    <div class="p-4 md:p-8 max-w-5xl mx-auto space-y-5">
+    <div class="p-4 md:p-8 max-w-[1400px] mx-auto space-y-5">
 
         <div class="flex flex-col md:flex-row justify-between md:items-start gap-4">
             <div>
@@ -358,6 +358,17 @@
             document.querySelectorAll('.admin-conversation-item').forEach(item => {
                 item.addEventListener('click', () => openThread(item.dataset.convId, item));
             });
+
+            // Opened from a bell notification: /admin/messages?conversation=ID
+            (() => {
+                const params = new URLSearchParams(window.location.search);
+                const convId = params.get('conversation');
+                if (!convId || !/^\d+$/.test(convId)) return;
+                const item = document.querySelector(`.admin-conversation-item[data-conv-id="${convId}"]`);
+                openThread(convId, item);
+                params.delete('conversation');
+                history.replaceState(history.state, '', window.location.pathname + (params.toString() ? `?${params}` : ''));
+            })();
 
             async function openThread(id, item) {
                 currentConvId = id;
@@ -924,7 +935,7 @@
 
                                 const timeEl = listItem.querySelector('.text-\\[11px\\].text-slate-400');
                                 if (timeEl) {
-                                    timeEl.innerText = new Date(payload.ts).toLocaleTimeString([], {
+                                    timeEl.innerText = new Date(payload.ts).toLocaleTimeString('en-US', { hour12: true,
                                         hour: '2-digit',
                                         minute: '2-digit'
                                     });

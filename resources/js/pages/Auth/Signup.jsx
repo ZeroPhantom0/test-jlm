@@ -5,6 +5,7 @@ import PrivacyModal from './Modals/PrivacyModal';
 import TermsModal from './Modals/TermsModal';
 import { LIMITS } from "../../utils/inputLimits";
 import { onlyPhone } from '../../utils/numericInput';
+import { onlyName, validateName, validateEmail, validatePhone, validatePassword } from '../../utils/validation';
 
 export default function Signup() {
     const [showPw, setShowPw]           = useState(false);
@@ -19,7 +20,7 @@ export default function Signup() {
     // Track whether user attempted submit at least once
     const [submitAttempted, setSubmitAttempted] = useState(false);
 
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm({
         fullname: '',
         email: '',
         phone: '',
@@ -33,52 +34,18 @@ export default function Signup() {
        ============================================================ */
     const clientErrors = useMemo(() => {
         const e = {};
+        const put = (field, msg) => { if (msg) e[field] = msg; };
 
-        // Full name
-        if (data.fullname) {
-            if (data.fullname.trim().length < 3) {
-                e.fullname = 'Please enter your full name (at least 3 characters).';
-            } else if (data.fullname.trim().length > 100) {
-                e.fullname = 'Name is too long (maximum 100 characters).';
-            }
-        }
-
-        // Email
-        if (data.email) {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-            if (!emailRegex.test(data.email)) {
-                e.email = 'Please enter a valid email (e.g. name@example.com).';
-            }
-        }
-
-        // Phone
-        if (data.phone) {
-            const digits = data.phone.replace(/\D/g, '');
-            if (digits.length < 10) {
-                e.phone = 'Phone number looks too short. Include the area/country code.';
-            } else if (digits.length > 15) {
-                e.phone = 'Phone number is too long. Please double-check.';
-            }
-        }
-
-        // Password
-        if (data.password) {
-            if (data.password.length < 8) {
-                e.password = 'Password must be at least 8 characters.';
-            } else if (
-                !/[A-Z]/.test(data.password) ||
-                !/[a-z]/.test(data.password) ||
-                !/[0-9]/.test(data.password)
-            ) {
-                e.password = 'Use uppercase, lowercase, and a number for a strong password.';
-            }
-        }
+        put('fullname', validateName(data.fullname, 'Full name'));
+        put('email', validateEmail(data.email));
+        put('phone', validatePhone(data.phone));
+        put('password', validatePassword(data.password));
 
         // Confirm password
-        if (data.password_confirmation) {
-            if (data.password_confirmation !== data.password) {
-                e.password_confirmation = 'Passwords do not match.';
-            }
+        if (!data.password_confirmation) {
+            e.password_confirmation = 'Please confirm your password.';
+        } else if (data.password_confirmation !== data.password) {
+            e.password_confirmation = 'Passwords do not match.';
         }
 
         // Terms — required
@@ -118,6 +85,14 @@ export default function Signup() {
 
     const handleBlur = (field) => {
         setTouched((t) => ({ ...t, [field]: true }));
+    };
+
+    // Typing in a field shows its error right away (no need to submit first)
+    // and clears any stale server error for it.
+    const change = (field, value) => {
+        setData(field, value);
+        setTouched((t) => (t[field] ? t : { ...t, [field]: true }));
+        if (errors[field]) clearErrors(field);
     };
 
     /* ============================================================
@@ -202,7 +177,7 @@ export default function Signup() {
                                     name="fullname"
                                     placeholder="Juan Dela Cruz"
                                     maxLength={LIMITS.NAME} value={data.fullname}
-                                    onChange={(e) => setData('fullname', e.target.value)}
+                                    onChange={(e) => change('fullname', onlyName(e.target.value))}
                                     onBlur={() => handleBlur('fullname')}
                                     autoFocus
                                     aria-invalid={!!(touched.fullname && (clientErrors.fullname || errors.fullname))}
@@ -230,7 +205,7 @@ export default function Signup() {
                                         name="email"
                                         placeholder="name@example.com"
                                         maxLength={LIMITS.EMAIL} value={data.email}
-                                        onChange={(e) => setData('email', e.target.value)}
+                                        onChange={(e) => change('email', e.target.value)}
                                         onBlur={() => handleBlur('email')}
                                         autoComplete="email"
                                         aria-invalid={!!(touched.email && (clientErrors.email || errors.email))}
@@ -250,7 +225,7 @@ export default function Signup() {
                                         placeholder="09123456789"
                                         maxLength={LIMITS.PHONE} value={data.phone}
                                         inputMode="tel"
-                                        onChange={(e) => setData('phone', onlyPhone(e.target.value))}
+                                        onChange={(e) => change('phone', onlyPhone(e.target.value))}
                                         onBlur={() => handleBlur('phone')}
                                         autoComplete="tel"
                                         aria-invalid={!!(touched.phone && (clientErrors.phone || errors.phone))}
@@ -273,7 +248,7 @@ export default function Signup() {
                                         name="password"
                                         placeholder="Create password"
                                         maxLength={LIMITS.PASSWORD_MAX} value={data.password}
-                                        onChange={(e) => setData('password', e.target.value)}
+                                        onChange={(e) => change('password', e.target.value)}
                                         onBlur={() => handleBlur('password')}
                                         autoComplete="new-password"
                                         aria-invalid={!!(touched.password && (clientErrors.password || errors.password))}
@@ -300,7 +275,7 @@ export default function Signup() {
                                         name="password_confirmation"
                                         placeholder="Confirm password"
                                         maxLength={LIMITS.PASSWORD_MAX} value={data.password_confirmation}
-                                        onChange={(e) => setData('password_confirmation', e.target.value)}
+                                        onChange={(e) => change('password_confirmation', e.target.value)}
                                         onBlur={() => handleBlur('password_confirmation')}
                                         autoComplete="new-password"
                                         aria-invalid={!!(touched.password_confirmation && (clientErrors.password_confirmation || errors.password_confirmation))}

@@ -3,11 +3,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Archivable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Reservation extends Model
 {
+    use Archivable;
+
     protected $table = 'reservations';
 
     protected $fillable = [
@@ -221,14 +224,26 @@ class Reservation extends Model
     public function getFormattedCheckInAttribute(): string
     {
         $date = $this->check_in?->format('M j, Y') ?? '—';
-        return $this->check_in_time ? $date . ' · ' . $this->check_in_time : $date;
+        return $this->check_in_time ? $date . ' · ' . self::time12($this->check_in_time) : $date;
     }
 
     public function getFormattedCheckOutAttribute(): string
     {
         if (! $this->check_out) return 'Open-ended';
         $date = $this->check_out->format('M j, Y');
-        return $this->check_out_time ? $date . ' · ' . $this->check_out_time : $date;
+        return $this->check_out_time ? $date . ' · ' . self::time12($this->check_out_time) : $date;
+    }
+
+    /** Stored times are "14:00" / "14:00:00": always show them as "2:00 PM". */
+    public static function time12(?string $time): string
+    {
+        $time = trim((string) $time);
+        if ($time === '') return '';
+        try {
+            return \Illuminate\Support\Carbon::parse($time)->format('g:i A');
+        } catch (\Throwable) {
+            return $time;
+        }
     }
 
     public function getProofUrlAttribute(): ?string
@@ -282,9 +297,9 @@ class Reservation extends Model
      *
      * total_charges is the price of the WHOLE stay, so it must never be used
      * as a daily rate. Barkada rooms are a flat nightly rate (+ ₱150 per extra
-     * occupant per night), so total ÷ nights gives that night rate. Every
-     * other room type is the room's daily rent (the optional companion fee is
-     * a one-time charge, not per day).
+     * occupant per night), so total ÷ nights gives that night rate. Solo rooms
+     * are the daily rent + ₱150 per night when the tenant has a companion.
+     * Bedspace is the bed's daily rent (no companion option).
      */
     public function dailyRate(): float
     {
@@ -299,6 +314,11 @@ class Reservation extends Model
 
         if ($nights > 0 && ($isBarkada || $roomRate <= 0)) {
             return round((float) $this->total_charges / $nights, 2);
+        }
+
+        $isBedspace = $room && $room->room_type === 'Bedspace';
+        if ($this->has_companion && !$isBarkada && !$isBedspace) {
+            return $roomRate + 150;
         }
 
         return $roomRate;

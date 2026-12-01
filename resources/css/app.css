@@ -710,7 +710,7 @@ input::-webkit-strong-password-auto-fill-button {
     .step-icon {
         width: 53px; height: 53px; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
-        background: #ffffff; color: #FF8904; font-size: 20px;
+        background: #ffffff; color: #FF8904; font-size: 20px; border-radius: 16px;
     }
     .personal-step.active .step-icon { background: #ffffff; color: #FF8904; border-radius: 16px; }
     .personal-step.completed .step-icon { background: #FF8904; color: #ffffff; border-radius: 16px; }
@@ -845,9 +845,9 @@ input::-webkit-strong-password-auto-fill-button {
     .identity-step .step-icon {
         width: 53px; height: 53px; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
-        background: #ffffff; color: #FF8904; font-size: 20px;
+        background: #ffffff; color: #FF8904; font-size: 20px; border-radius: 16px;
     }
-    .identity-step.active .step-icon { background: #ffffff; color: #FF8904; }
+    .identity-step.active .step-icon { background: #ffffff; color: #FF8904; border-radius: 16px; }
     .identity-step.completed .step-icon { background: #FF8904; color: #ffffff; border-radius: 16px; }
     .identity-help { max-width: 485px; }
 
@@ -938,6 +938,7 @@ input::-webkit-strong-password-auto-fill-button {
     .id-scanner__btn:hover { border-color: #FF8904; color: #FF8904; }
     .id-scanner__btn.is-primary { background: #FF8904; border-color: #FF8904; color: #fff; }
     .id-scanner__btn.is-primary:hover { opacity: 0.92; color: #fff; }
+    .id-scanner__btn.is-active { border-color: #FF8904; color: #FF8904; background: #FFF4E6; }
 
     .security-notice {
         display: flex; align-items: flex-start; gap: 14px;

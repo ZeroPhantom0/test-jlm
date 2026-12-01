@@ -9,13 +9,13 @@ export const monthly = (daily) => Number(daily || 0) * 30;
 
 /**
  * The only add-on charges in the booking flow (TenantReservationController):
- * Barkada rooms: ₱150/night per person beyond the bed count; other rooms:
- * ₱150 one-time when bringing a companion.
+ * Barkada rooms: ₱150/night per person beyond the bed count; Solo rooms:
+ * ₱150/night when bringing a companion. Bedspace has no extra-guest option.
  */
 export const extraGuestNote = (room) =>
     String(room.name || "").includes("Barkada")
         ? `₱150/night per extra person beyond ${room.total_beds}`
-        : "₱150 one-time if you bring a companion";
+        : "₱150/night if you bring a companion";
 
 /** Gradient placeholder behind the photo; the photo paints as it downloads. */
 export function RoomImage({ room, className = "", rounded = "" }) {

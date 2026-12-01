@@ -185,7 +185,9 @@ function RoomDetailDrawerInner({ room, mode, roomChange, houseRulesUrl, onClose 
                                 <div className="flex justify-between px-3.5 py-2.5"><dt className="text-slate-600">2 nights</dt><dd className="font-semibold">{peso(room.price * 2)}</dd></div>
                                 <div className="flex justify-between px-3.5 py-2.5"><dt className="text-slate-600">1 week (7 nights)</dt><dd className="font-semibold">{peso(room.price * 7)}</dd></div>
                                 <div className="flex justify-between px-3.5 py-2.5"><dt className="text-slate-600">1 month (30 nights)</dt><dd className="font-semibold">{peso(monthly(room.price))}</dd></div>
-                                <div className="flex justify-between gap-3 px-3.5 py-2.5"><dt className="text-slate-600">Extra guests</dt><dd className="font-semibold text-right">{extraGuestNote(room)}</dd></div>
+                                {!room.per_bed && (
+                                    <div className="flex justify-between gap-3 px-3.5 py-2.5"><dt className="text-slate-600">Extra guests</dt><dd className="font-semibold text-right">{extraGuestNote(room)}</dd></div>
+                                )}
                                 <div className="flex justify-between px-3.5 py-2.5"><dt className="text-slate-600">Other fees</dt><dd className="font-semibold text-emerald-700">None</dd></div>
                             </dl>
                         </Section>

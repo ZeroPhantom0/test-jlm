@@ -362,6 +362,17 @@
                 item.addEventListener('click', () => openThread(item.dataset.convId, item));
             });
 
+            // Opened from a bell notification: /tenants/messages?conversation=ID
+            (() => {
+                const params = new URLSearchParams(window.location.search);
+                const convId = params.get('conversation');
+                if (!convId || !/^\d+$/.test(convId)) return;
+                const item = document.querySelector(`.conversation-item[data-conv-id="${convId}"]`);
+                openThread(convId, item);
+                params.delete('conversation');
+                history.replaceState(history.state, '', window.location.pathname + (params.toString() ? `?${params}` : ''));
+            })();
+
             async function openThread(id, item) {
                 currentConvId = id;
                 try {
@@ -1056,7 +1067,7 @@
                                 }
                                 const timeEl = listItem.querySelector('.text-xs.text-slate-400');
                                 if (timeEl) {
-                                    timeEl.innerText = new Date(payload.ts).toLocaleTimeString([], {
+                                    timeEl.innerText = new Date(payload.ts).toLocaleTimeString('en-US', { hour12: true,
                                         hour: '2-digit',
                                         minute: '2-digit',
                                     });

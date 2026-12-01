@@ -436,8 +436,10 @@ class TenantReservationController extends Controller
                     $nightlyRate = $roomRate + ($extraBeds * 150);
                     $totalCharges = $nightlyRate * $days;
                 } else {
-                    $companionFee = ($validated['has_companion'] ?? false) ? 150 : 0;
-                    $totalCharges = ($roomRate * $days) + $companionFee;
+                    // Solo room: a companion adds ₱150 per night. Bedspace has
+                    // no companion option.
+                    $companionFee = (!$isBedspaceType && ($validated['has_companion'] ?? false)) ? 150 : 0;
+                    $totalCharges = ($roomRate + $companionFee) * $days;
                 }
 
                 $payNow    = $validated['payment_option'] === 'half'

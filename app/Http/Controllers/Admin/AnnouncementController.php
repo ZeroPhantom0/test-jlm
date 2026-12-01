@@ -30,7 +30,7 @@ class AnnouncementController extends Controller
         ]);
         $filters = $request->only(['search', 'priority']);
 
-        $announcements = Announcement::with('author')
+        $announcements = Announcement::with('author')->notArchived()
             ->filter($filters)
             ->orderByDesc('is_pinned')
             ->latest()

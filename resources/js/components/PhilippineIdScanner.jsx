@@ -129,6 +129,12 @@ function errorMessage(err) {
     return 'Could not check your ID right now. Please try again.';
 }
 
+/** No answer, a timeout or a 5xx: the server failed, not the photo. */
+function isServerTrouble(err) {
+    const status = err?.response?.status;
+    return !status || status >= 500;
+}
+
 export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/api/id-verification/verify' }) {
     const [view, setView]         = useState('idle');   // idle | camera | qr | working | result
     const [step, setStep]         = useState({ label: '', pct: 0 });
@@ -137,6 +143,8 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
     const [preview, setPreview]   = useState(null);
     const [qrData, setQrData]     = useState(null);
     const [videoRatio, setVideoRatio] = useState(16 / 9);
+    const [torchSupported, setTorchSupported] = useState(false);
+    const [torchOn, setTorchOn]   = useState(false);
 
     const videoRef    = useRef(null);
     const streamRef   = useRef(null);
@@ -157,7 +165,23 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
     const stopCamera = useCallback(() => {
         streamRef.current?.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
+        setTorchSupported(false);
+        setTorchOn(false);
     }, []);
+
+    // Flash: only phones whose browser exposes the "torch" capability (Chrome on Android, recent iOS Safari)
+    const toggleTorch = async () => {
+        const track = streamRef.current?.getVideoTracks()[0];
+        if (!track) return;
+        const next = !torchOn;
+        try {
+            await track.applyConstraints({ advanced: [{ torch: next }] });
+            setTorchOn(next);
+        } catch (_) {
+            setTorchSupported(false);
+            setError('This camera\'s flash cannot be turned on from the browser.');
+        }
+    };
 
     const stopQr = useCallback(async () => {
         const scanner = qrRef.current;
@@ -180,6 +204,9 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
                 audio: false,
             });
             streamRef.current = stream;
+            const track = stream.getVideoTracks()[0];
+            setTorchSupported(Boolean(track?.getCapabilities?.()?.torch));
+            setTorchOn(false);
             setView('camera');
         } catch (err) {
             setError(
@@ -227,7 +254,7 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
         form.append('raw_text', text || '');
         if (qr) form.append('qr_data', qr);
         form.append('image', file);
-        const { data } = await axios.post(endpoint, form, { headers: { Accept: 'application/json' } });
+        const { data } = await axios.post(endpoint, form, { headers: { Accept: 'application/json' }, timeout: 45000 });
         return data;
     }, [endpoint]);
 
@@ -292,15 +319,19 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
 
             // 1. The server reads the photo with OCR.space
             setStep({ label: 'Reading your ID…', pct: 60 });
-            let first;
+            let first = null;
             try {
                 first = await check(file, '', idType, qr);
             } catch (err) {
-                setError(errorMessage(err));
-                setView(lastScanRef.current ? 'result' : 'idle');
-                return;
+                // 422 / 419 / 429 are real answers; a 5xx, timeout or network
+                // error means the server could not read it: read it here instead
+                if (!isServerTrouble(err)) {
+                    setError(errorMessage(err));
+                    setView(lastScanRef.current ? 'result' : 'idle');
+                    return;
+                }
             }
-            if (first.ocr_source === 'server') {
+            if (first?.ocr_source === 'server') {
                 lastScanRef.current = { file, canvas: null, text: '', rotatedText: null };
                 setResult(first);
                 setView('result');
@@ -505,6 +536,16 @@ export default function PhilippineIdScanner({ idType, onVerified, endpoint = '/a
                         <button type="button" className="id-scanner__btn is-primary" onClick={capture}>
                             <i className="bi bi-camera"></i> Capture
                         </button>
+                        {torchSupported && (
+                            <button
+                                type="button"
+                                className={`id-scanner__btn${torchOn ? ' is-active' : ''}`}
+                                onClick={toggleTorch}
+                                aria-pressed={torchOn}
+                            >
+                                <i className={`bi ${torchOn ? 'bi-lightning-charge-fill' : 'bi-lightning-charge'}`}></i> {torchOn ? 'Flash on' : 'Flash'}
+                            </button>
+                        )}
                         <button type="button" className="id-scanner__btn" onClick={cancelLive}>Cancel</button>
                     </>
                 )}

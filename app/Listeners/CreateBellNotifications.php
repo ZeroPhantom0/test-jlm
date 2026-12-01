@@ -88,7 +88,7 @@ class CreateBellNotifications
                 'title' => 'Reservation approved',
                 'description' => "Your reservation {$r->reference_no} for {$room} was approved.",
                 'icon' => 'fa-regular fa-circle-check', 'color' => 'text-emerald-600 bg-emerald-50',
-                'link' => '/tenants',
+                'link' => '/tenants/reservations',
             ]),
             'rejected' => Notifier::notify($r->user_id, [
                 'type' => 'reservation', 'key' => "res-rejected-{$r->id}",
@@ -96,14 +96,14 @@ class CreateBellNotifications
                 'description' => "Your reservation {$r->reference_no} for {$room} was declined"
                     . ($r->admin_notes ? ': ' . Str::limit($r->admin_notes, 120) : '.'),
                 'icon' => 'fa-regular fa-circle-xmark', 'color' => 'text-rose-600 bg-rose-50',
-                'link' => '/tenants/history',
+                'link' => '/tenants/reservations',
             ]),
             'cancelled' => Notifier::notify($r->user_id, [
                 'type' => 'reservation', 'key' => "res-cancelled-{$r->id}",
                 'title' => 'Reservation cancelled',
                 'description' => "{$r->reference_no} ({$room}) was cancelled because the remaining balance was not settled before check-in.",
                 'icon' => 'fa-solid fa-ban', 'color' => 'text-rose-600 bg-rose-50',
-                'link' => '/tenants/history',
+                'link' => '/tenants/reservations',
             ]),
             default => null,
         };
@@ -168,16 +168,28 @@ class CreateBellNotifications
                 'description' => "{$amount} for {$inv->transaction_no} was verified"
                     . ($inv->status === 'Partial' ? ' · balance ₱' . number_format((float) $inv->balance, 2) : '.'),
                 'icon' => 'fa-solid fa-circle-check', 'color' => 'text-emerald-600 bg-emerald-50',
-                'link' => '/tenants/history',
+                'link' => $this->tenantInvoiceLink($inv, '/tenants/history'),
             ]),
             'rejected' => Notifier::notify($userId, [
                 'type' => 'payment', 'key' => "inv-rejected-{$inv->id}-" . time(),
                 'title' => 'Payment rejected',
                 'description' => "Your payment for {$inv->transaction_no} was rejected. Please check your email for the reason.",
                 'icon' => 'fa-solid fa-circle-xmark', 'color' => 'text-rose-600 bg-rose-50',
-                'link' => '/tenants',
+                'link' => $this->tenantInvoiceLink($inv, '/tenants'),
             ]),
             default => null,
+        };
+    }
+
+    /** The tenant page a payment notification should open: where that bill lives. */
+    private function tenantInvoiceLink(Invoice $inv, string $default): string
+    {
+        $desc = (string) $inv->description;
+        return match (true) {
+            (bool) preg_match('/#RSV-\d+/', $desc) => '/tenants/reservations',
+            (bool) preg_match('/#RC-\d+/', $desc)  => '/tenants/services/room-change',
+            (bool) preg_match('/#SE-\d+/', $desc)  => '/tenants/services/stay-extension',
+            default                                => $default,
         };
     }
 

@@ -135,7 +135,7 @@
 
                             <div class="mb-4">
                                 <label class="block text-[12.5px] font-medium text-slate-800 mb-1.5">Full Name</label>
-                                <input type="text" maxlength="{{ \App\Support\InputRules::NAME }}" name="name" value="{{ old('name', $user->name) }}"
+                                <input type="text" maxlength="{{ \App\Support\InputRules::NAME }}" name="name" value="{{ old('name', $user->name) }}" required data-name-input data-label="Full name"
                                     class="w-full border border-slate-200 rounded-lg px-3.5 py-2.5 text-[13px] outline-none focus:border-slate-400">
                             </div>
 
@@ -410,7 +410,7 @@
                                                 </td>
                                                 <td class="px-3 py-4">
                                                     @if ($b['downloadable'])
-                                                        <a href="{{ route('admin.settings.download-backup', $b['name']) }}"
+                                                        <a href="{{ route('admin.settings.download-backup', pathinfo($b['name'], PATHINFO_FILENAME)) }}" download
                                                             class="inline-flex items-center gap-1.5 text-emerald-600 hover:text-emerald-700 font-medium whitespace-nowrap">
                                                             <i class="fa-solid fa-download"></i> Download
                                                         </a>
@@ -511,21 +511,24 @@
 
                     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
                         <h3 class="text-base font-bold text-slate-900 mb-1">Archive Records</h3>
-                        <p class="text-[12.5px] text-slate-500 mb-5">Move old, inactive records to long-term cold storage
-                            to keep the database lean</p>
+                        <p class="text-[12.5px] text-slate-500 mb-5">Tidy the admin lists by hiding old, finished records</p>
 
-                        <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 flex gap-3.5 mb-6">
-                            <i class="fa-solid fa-triangle-exclamation text-amber-600 text-base mt-0.5 shrink-0"></i>
-                            <div class="text-[13px] text-amber-900 leading-relaxed">
-                                Archived records are moved to read-only cold storage. They remain accessible in History but
-                                no longer appear in active views.
+                        <div class="bg-sky-50 border border-sky-200 rounded-[10px] p-4 flex gap-3.5 mb-6">
+                            <i class="fa-solid fa-circle-info text-sky-600 text-base mt-0.5 shrink-0"></i>
+                            <div class="text-[13px] text-sky-900 leading-relaxed">
+                                Archiving <strong>does not delete or change anything</strong>. Archived records keep their
+                                status, still count in revenue, reports and History, and are only hidden from the Billing,
+                                Maintenance and Announcements lists. You can restore them any time below.
+                                <span class="block mt-1 text-sky-800/80">Archiving is not a backup: to recover lost data, use
+                                    Backup Database.</span>
                             </div>
                         </div>
 
                         <form action="{{ route('admin.settings.archive') }}" method="POST">
                             @csrf
                             <div class="flex flex-col gap-3">
-                                @foreach ([['key' => 'maintenance', 'title' => 'Resolved Maintenance Requests (>6 months)', 'count' => $archiveCandidates['maintenance']], ['key' => 'reservations', 'title' => 'Completed Reservations (>1 year)', 'count' => $archiveCandidates['reservations']], ['key' => 'billing', 'title' => 'Closed Billing Records (>2 years)', 'count' => $archiveCandidates['billing']], ['key' => 'announcements', 'title' => 'Expired Announcements (>90 days)', 'count' => $archiveCandidates['announcements']]] as $arc)
+                                @foreach (\App\Services\RecordArchive::TITLES as $arcKey => $arcTitle)
+                                    @php $arc = ['key' => $arcKey, 'title' => $arcTitle, 'count' => $archiveCandidates[$arcKey] ?? 0]; @endphp
                                     @php $isEmpty = $arc['count'] === 0; @endphp
                                     <label
                                         class="archive-item flex items-center justify-between gap-3 px-4 sm:px-5 py-4 rounded-xl bg-white border-[1.5px] border-slate-200 transition {{ $isEmpty ? 'cursor-not-allowed opacity-70' : 'cursor-pointer hover:border-slate-300' }}">
@@ -562,6 +565,59 @@
                                 </button>
                             </div>
                         </form>
+                    </div>
+
+                    {{-- Archived Records: see and restore what was archived --}}
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                        <h3 class="text-base font-bold text-slate-900 mb-1">Archived Records</h3>
+                        <p class="text-[12.5px] text-slate-500 mb-5">Restore puts a record back in its active list, exactly as
+                            it was.</p>
+
+                        @php $arcLabels = ['maintenance' => 'Maintenance', 'reservations' => 'Reservations', 'billing' => 'Billing', 'announcements' => 'Announcements']; @endphp
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+                            @foreach ($arcLabels as $arcKey => $arcName)
+                                @php $n = $archivedCounts[$arcKey] ?? 0; @endphp
+                                <div class="rounded-xl border border-slate-200 px-4 py-3">
+                                    <div class="text-[12px] font-semibold text-slate-500">{{ $arcName }}</div>
+                                    <div class="text-lg font-bold text-slate-900">{{ number_format($n) }}</div>
+                                    @if ($n > 0)
+                                        <form action="{{ route('admin.settings.archive.restore') }}" method="POST"
+                                            onsubmit="return confirm('Restore all {{ $n }} archived {{ strtolower($arcName) }} record(s)?')">
+                                            @csrf
+                                            <input type="hidden" name="type" value="{{ $arcKey }}">
+                                            <button type="submit"
+                                                class="text-[12px] font-semibold text-[#ea580c] hover:underline">Restore all</button>
+                                        </form>
+                                    @else
+                                        <div class="text-[12px] text-slate-400">None archived</div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+
+                        @if ($archivedRecords->isEmpty())
+                            <p class="text-[13px] text-slate-500 bg-slate-50 rounded-lg px-4 py-3">No archived records.</p>
+                        @else
+                            <ul class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-[360px] overflow-y-auto">
+                                @foreach ($archivedRecords as $rec)
+                                    <li class="flex items-center justify-between gap-3 px-4 py-3">
+                                        <div class="min-w-0">
+                                            <div class="text-[13px] font-semibold text-slate-900 truncate">{{ $rec['label'] }}</div>
+                                            <div class="text-[12px] text-slate-500">{{ $rec['detail'] }} · archived {{ $rec['archived'] }}</div>
+                                        </div>
+                                        <form action="{{ route('admin.settings.archive.restore') }}" method="POST" class="shrink-0">
+                                            @csrf
+                                            <input type="hidden" name="type" value="{{ $rec['type'] }}">
+                                            <input type="hidden" name="id" value="{{ $rec['id'] }}">
+                                            <button type="submit"
+                                                class="border border-slate-300 hover:border-slate-400 rounded-lg px-3 py-1.5 text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                                                <i class="fa-solid fa-rotate-left"></i> Restore
+                                            </button>
+                                        </form>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -757,7 +813,7 @@
                                 : `<span class="inline-flex items-center gap-1.5 bg-rose-50 text-rose-600 text-[12px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap" ${b.error ? `title="${esc(b.error)}"` : ''}><i class="fa-solid fa-triangle-exclamation"></i> Failed</span>`}
                         </td>
                         <td class="px-3 py-4">
-                            ${b.download_url ? `<a href="${esc(b.download_url)}" class="inline-flex items-center gap-1.5 text-emerald-600 hover:text-emerald-700 font-medium whitespace-nowrap"><i class="fa-solid fa-download"></i> Download</a>` : ''}
+                            ${b.download_url ? `<a href="${esc(b.download_url)}" download class="inline-flex items-center gap-1.5 text-emerald-600 hover:text-emerald-700 font-medium whitespace-nowrap"><i class="fa-solid fa-download"></i> Download</a>` : ''}
                         </td>
                     </tr>`;
 

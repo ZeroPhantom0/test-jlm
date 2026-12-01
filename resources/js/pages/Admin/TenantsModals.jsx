@@ -3,6 +3,8 @@ import React, { useState, useEffect } from 'react';
 import Modal from '../../components/Modal';
 import { LIMITS } from "../../utils/inputLimits";
 import { onlyDecimal, onlyPhone } from '../../utils/numericInput';
+import { onlyName, validateName, validateEmail, validatePhone } from '../../utils/validation';
+import TimeInput12 from '../../components/TimeInput12';
 
 // ---------- helpers ----------
 
@@ -398,9 +400,13 @@ export default function TenantsModals() {
                             <input
                                 type="text"
                                 maxLength={LIMITS.NAME} value={form.name}
-                                onChange={set('name')}
+                                onChange={(e) => setForm((f) => ({ ...f, name: onlyName(e.target.value) }))}
+                                aria-invalid={!!validateName(form.name, 'Full name')}
                                 className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
                             />
+                            {validateName(form.name, 'Full name') && (
+                                <p role="alert" className="text-[11.5px] text-rose-600 mt-1">{validateName(form.name, 'Full name')}</p>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
@@ -410,8 +416,12 @@ export default function TenantsModals() {
                                     type="email"
                                     maxLength={LIMITS.EMAIL} value={form.email}
                                     onChange={set('email')}
+                                    aria-invalid={!!validateEmail(form.email)}
                                     className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
                                 />
+                                {validateEmail(form.email) && (
+                                    <p role="alert" className="text-[11.5px] text-rose-600 mt-1">{validateEmail(form.email)}</p>
+                                )}
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mobile Number</label>
@@ -420,8 +430,12 @@ export default function TenantsModals() {
                                     inputMode="tel"
                                     maxLength={LIMITS.PHONE} value={form.phone ?? ''}
                                     onChange={(e) => setForm((f) => ({ ...f, phone: onlyPhone(e.target.value) }))}
+                                    aria-invalid={!!validatePhone(form.phone, 'Mobile number', false)}
                                     className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
                                 />
+                                {validatePhone(form.phone, 'Mobile number', false) && (
+                                    <p role="alert" className="text-[11.5px] text-rose-600 mt-1">{validatePhone(form.phone, 'Mobile number', false)}</p>
+                                )}
                             </div>
                         </div>
 
@@ -437,11 +451,10 @@ export default function TenantsModals() {
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Time-In</label>
-                                <input
-                                    type="time"
+                                <TimeInput12
+                                    ariaLabel="Time-in"
                                     value={form.check_in_time}
-                                    onChange={set('check_in_time')}
-                                    className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
+                                    onChange={(v) => setForm((f) => ({ ...f, check_in_time: v }))}
                                 />
                             </div>
                         </div>
@@ -459,11 +472,10 @@ export default function TenantsModals() {
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Time-Out</label>
-                                <input
-                                    type="time"
+                                <TimeInput12
+                                    ariaLabel="Time-out"
                                     value={form.check_out_time}
-                                    onChange={set('check_out_time')}
-                                    className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
+                                    onChange={(v) => setForm((f) => ({ ...f, check_out_time: v }))}
                                 />
                             </div>
                         </div>

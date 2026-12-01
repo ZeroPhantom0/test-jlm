@@ -5,6 +5,7 @@ import { LIMITS } from "../../utils/inputLimits";
 import ReceiptCheck from "../../components/ReceiptCheck";
 import GcashQr from "../../components/GcashQr";
 import RefNoInput from "../../components/RefNoInput";
+import ServicePaymentDetails from "../../components/tenant/ServicePaymentDetails";
 import { normalizeRef, receiptCheck, recheckReceipt, refError, scanReceipt } from "../../utils/receiptOcr";
 
 const csrf = () =>
@@ -362,11 +363,6 @@ export default function StayExtensionModals() {
 
     const estimate = computeEstimate();
 
-    const receiptUrl = request?.payment_proof_url
-        ? (request.payment_proof_url.startsWith('http') 
-            ? request.payment_proof_url 
-            : `/storage/${request.payment_proof_url}`)
-        : null;
 
     return (
         <>
@@ -707,56 +703,7 @@ export default function StayExtensionModals() {
                                 </div>
                             </div>
 
-                            {/* PAYMENT DETAILS SECTION */}
-                            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                                <div className="flex items-center justify-between mb-3 border-b border-slate-100 pb-2">
-                                    <h4 className="text-[12px] font-bold text-slate-800 flex items-center gap-1.5">
-                                        <i className="fa-solid fa-receipt text-slate-400"></i>
-                                        Payment Details
-                                    </h4>
-                                    <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-                                        ₱{Number(request.payment_amount || 0).toLocaleString()}
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-2 gap-3 mb-3">
-                                    <div>
-                                        <div className="text-[10px] text-slate-400 uppercase font-semibold mb-0.5">GCash Ref No.</div>
-                                        <div className="text-[13px] font-bold text-slate-800">{request.payment_reference || "—"}</div>
-                                    </div>
-                                    <div>
-                                        <div className="text-[10px] text-slate-400 uppercase font-semibold mb-0.5">Status</div>
-                                        <div className="text-[13px] font-bold text-slate-800">{request.status}</div>
-                                    </div>
-                                </div>
-                                
-                                {/* Receipt Image Viewer */}
-                                {receiptUrl ? (
-                                    <div>
-                                        <div className="text-[10px] text-slate-400 uppercase font-semibold mb-1.5">Attached Receipt</div>
-                                        <a 
-                                            href={receiptUrl} 
-                                            target="_blank" 
-                                            rel="noopener noreferrer"
-                                            className="block relative rounded-lg overflow-hidden border border-slate-200 group"
-                                        >
-                                            <img 
-                                                src={receiptUrl} 
-                                                alt="Payment Receipt" 
-                                                className="w-full h-32 object-cover group-hover:opacity-90 transition"
-                                            />
-                                            <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition">
-                                                <span className="bg-white text-slate-800 text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-lg">
-                                                    <i className="fa-solid fa-expand mr-1"></i> View Full Image
-                                                </span>
-                                            </div>
-                                        </a>
-                                    </div>
-                                ) : (
-                                    <div className="text-[12px] text-slate-400 italic text-center py-2 bg-slate-50 rounded-lg">
-                                        No receipt image uploaded.
-                                    </div>
-                                )}
-                            </div>
+                            <ServicePaymentDetails payment={request.payment} />
 
                             {/* Rejection Reason */}
                             {request.status === "Rejected" && request.admin_notes && (

@@ -351,12 +351,14 @@ Route::middleware(['auth', 'admin', 'prevent.back.cache'])->prefix('admin')->nam
     Route::get('/settings/backup-state', [SettingsController::class, 'backupState'])->name('settings.backup-state');
     Route::put('/settings/backup-settings', [SettingsController::class, 'updateBackupSettings'])->name('settings.backup-settings');
 
-    Route::get('/settings/backup/{filename}', [SettingsController::class, 'downloadBackup'])
-        ->where('filename', '[A-Za-z0-9_\-]+\.sql')
+    // No ".sql" in the URL: hosts/WAFs commonly deny *.sql requests with a 403
+    Route::get('/settings/backup/{name}/download', [SettingsController::class, 'downloadBackup'])
+        ->where('name', '[A-Za-z0-9_\-]+')
         ->name('settings.download-backup');
 
     Route::get('/settings/export',   [SettingsController::class, 'exportData'])->name('settings.export');
     Route::post('/settings/archive', [SettingsController::class, 'archiveRecords'])->name('settings.archive');
+    Route::post('/settings/archive/restore', [SettingsController::class, 'restoreArchived'])->name('settings.archive.restore');
 
     // ============================================================
     // SERVICES

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Modal from "../../components/Modal";
 import { LIMITS } from "../../utils/inputLimits";
+import { onlyName, validateName } from "../../utils/validation";
 
 const csrf = () =>
     document.querySelector('meta[name="csrf-token"]')?.content ||
@@ -592,12 +593,18 @@ export default function ServicesModals() {
                                 onChange={(e) =>
                                     updateField(
                                         "assigned_staff",
-                                        e.target.value,
+                                        onlyName(e.target.value),
                                     )
                                 }
                                 placeholder="e.g. Bobby Cruz"
+                                aria-invalid={!!validateName(form.assigned_staff, "Staff name", false)}
                                 className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-[13px] outline-none"
                             />
+                            {validateName(form.assigned_staff, "Staff name", false) && (
+                                <p role="alert" className="text-[11.5px] text-rose-600 mt-1">
+                                    {validateName(form.assigned_staff, "Staff name", false)}
+                                </p>
+                            )}
                         </div>
 
                         <div>

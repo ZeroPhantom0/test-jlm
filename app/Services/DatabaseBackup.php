@@ -224,7 +224,7 @@ class DatabaseBackup
 
                 return $e + [
                     'date'         => $at->format('M j, Y'),
-                    'time'         => $at->format('H:i'),
+                    'time'         => $at->format('g:i A'),
                     'size_label'   => $e['size'] ? self::mb($e['size']) : '—',
                     'downloadable' => $exists,
                     'timestamp'    => $at->timestamp,

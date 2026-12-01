@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 /**
@@ -28,6 +29,16 @@ use Illuminate\Validation\Rule;
  */
 class IdVerificationController extends Controller
 {
+    /** Set for a short while after OCR.space failed, so retries go straight to the browser text. */
+    private const DOWN_KEY = 'id-ocr:down';
+
+    /**
+     * Seconds the whole server-side read may take. Kept well under PHP's
+     * max_execution_time and the proxy timeout: going past them turned the
+     * request into a 500/504 and the scanner's "Could not check your ID".
+     */
+    private const BUDGET = 20;
+
     public function verify(Request $request, PhilippineIdVerifier $verifier, OcrSpaceClient $ocr): JsonResponse
     {
         $validated = $request->validate([
@@ -46,10 +57,18 @@ class IdVerificationController extends Controller
         $text   = $validated['raw_text'] ?? '';
         $result = null;
 
-        if (config('ocr-space.id_server_ocr', true) && $ocr->configured()) {
-            [$result, $read] = $this->verifyWithServerOcr($ocr, $verifier, $image, $idType, $qr, $expected);
+        if (config('ocr-space.id_server_ocr', true) && $ocr->configured() && ! Cache::get(self::DOWN_KEY)) {
+            try {
+                [$result, $read] = $this->verifyWithServerOcr($ocr, $verifier, $image, $idType, $qr, $expected);
+            } catch (\Throwable $e) {
+                Log::warning('[IdVerification] server OCR failed: ' . $e->getMessage());
+                [$result, $read] = [null, false];
+            }
             if ($read) {
                 $source = 'server';
+            } else {
+                // Don't make the browser fallback wait on OCR.space again
+                Cache::put(self::DOWN_KEY, true, now()->addMinutes(2));
             }
         }
 
@@ -73,10 +92,12 @@ class IdVerificationController extends Controller
         OcrSpaceClient $ocr, PhilippineIdVerifier $verifier, UploadedFile $image,
         string $idType, ?string $qr, ?string $expected,
     ): array {
-        $hash  = hash_file('sha256', $image->getRealPath());
-        $bytes = file_get_contents($image->getRealPath());
+        $hash     = hash_file('sha256', $image->getRealPath());
+        $bytes    = file_get_contents($image->getRealPath());
+        $deadline = microtime(true) + self::BUDGET;
 
-        $upright = $this->cachedRead($ocr, "id-ocr:{$hash}:0", $bytes);
+        // Upright: engine 2 only, so one slow call cannot use the whole budget
+        $upright = $this->cachedRead($ocr, "id-ocr:{$hash}:0", $bytes, ['engines' => ['2'], 'timeout' => 15]);
         if ($upright === null) {
             return [null, false];
         }
@@ -88,9 +109,13 @@ class IdVerificationController extends Controller
 
         $sideways = [];
         foreach ([90, 270] as $deg) {
+            $left = (int) floor($deadline - microtime(true));
+            if ($left < 4) {
+                break; // out of time: answer with what was read so far
+            }
             $rotated = $this->rotate($bytes, $deg);
             if ($rotated !== null) {
-                $sideways[] = $this->cachedRead($ocr, "id-ocr:{$hash}:{$deg}", $rotated) ?? '';
+                $sideways[] = $this->cachedRead($ocr, "id-ocr:{$hash}:{$deg}", $rotated, ['engines' => ['2'], 'timeout' => $left]) ?? '';
             }
         }
 
@@ -102,12 +127,12 @@ class IdVerificationController extends Controller
     }
 
     /** OCR text, cached (encrypted: it is personal data) for an hour per image + angle. */
-    private function cachedRead(OcrSpaceClient $ocr, string $key, string $bytes): ?string
+    private function cachedRead(OcrSpaceClient $ocr, string $key, string $bytes, array $options = []): ?string
     {
         if ($hit = Cache::get($key)) {
             return Crypt::decryptString($hit);
         }
-        $text = $ocr->read($bytes, 'id.jpg');
+        $text = $ocr->read($bytes, 'id.jpg', $options);
         if ($text !== null) {
             Cache::put($key, Crypt::encryptString($text), now()->addHour());
         }

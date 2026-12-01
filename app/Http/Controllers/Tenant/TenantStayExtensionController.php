@@ -81,6 +81,7 @@ class TenantStayExtensionController extends Controller
                     'status'              => $r->status,
                     'admin_notes'         => $r->admin_notes ?? '',
                     // Payment details
+                    'payment'             => BillingService::paymentSummaryForRef($r->reference_no),
                     'payment_reference'   => $invoice?->receipt_no,
                     'payment_amount'      => $invoice?->total_amount ?? 0,
                     'payment_proof_url'   => $invoice?->receipt_path 
@@ -279,6 +280,7 @@ class TenantStayExtensionController extends Controller
                     'reason' => $r->reason,
                     'status' => $r->status,
                     'admin_notes' => $r->admin_notes ?? '',
+                    'payment' => BillingService::paymentSummaryForRef($r->reference_no),
                     'payment_reference' => $invoice?->receipt_no,
                     'payment_amount'    => $invoice?->total_amount ?? 0,
                     'payment_proof_url' => $invoice?->receipt_path 

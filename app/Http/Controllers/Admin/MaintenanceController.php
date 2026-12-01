@@ -17,7 +17,7 @@ class MaintenanceController extends Controller
      */
     public function index()
     {
-        $requests = MaintenanceRequest::with(['tenant.user', 'room'])
+        $requests = MaintenanceRequest::with(['tenant.user', 'room'])->notArchived()
             ->latest()
             ->get();
 
@@ -86,7 +86,7 @@ class MaintenanceController extends Controller
             'category'       => InputRules::optionalText(InputRules::CATEGORY),
             'priority'       => ['sometimes', Rule::in(['Low', 'Medium', 'High', 'Critical'])],
             'status'         => ['sometimes', Rule::in(['Pending', 'In Progress', 'Completed', 'Cancelled'])],
-            'assigned_staff' => InputRules::text(InputRules::NAME, false),
+            'assigned_staff' => InputRules::name(false),
             'scheduled_date' => ['nullable', 'date', 'before:+1 year'],
             'preferred_date' => ['nullable', 'date', 'before:+1 year'],
             'preferred_time' => InputRules::text(InputRules::TIME_WINDOW, false),
@@ -114,7 +114,7 @@ class MaintenanceController extends Controller
      */
     public function data()
     {
-        $requests = MaintenanceRequest::with(['tenant.user', 'room'])->latest()->get();
+        $requests = MaintenanceRequest::with(['tenant.user', 'room'])->notArchived()->latest()->get();
 
         $metrics = [
             'total'       => MaintenanceRequest::count(),

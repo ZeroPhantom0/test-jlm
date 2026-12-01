@@ -57,6 +57,7 @@ import initTablePagers from "./utils/tablePager";
 import initLivePages from "./utils/livePage";
 import initSettingsForms from "./utils/settingsForms";
 import initSessionTimeout from "./utils/sessionTimeout";
+import initLiveNameInputs from "./utils/liveNameInputs";
 import { initShellSnapshots } from "./utils/shellCache";
 
 import TenantHome from "./pages/Home/TenantHome";
@@ -352,6 +353,9 @@ function mountReact() {
 
     // Idle-session timeout for admins and tenants (no-op unless the layout enables it)
     initSessionTimeout();
+
+    // Blade name fields ([data-name-input]): letters only + live error message
+    initLiveNameInputs();
 
     // Snapshot sidebar/header on page leave so the next page paints them instantly
     initShellSnapshots();

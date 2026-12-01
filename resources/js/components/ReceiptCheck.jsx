@@ -24,7 +24,7 @@ function when(iso) {
     const d = new Date(iso);
     return Number.isNaN(d.getTime())
         ? null
-        : d.toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+        : d.toLocaleString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 /** What to do next, from the first failed check. */
